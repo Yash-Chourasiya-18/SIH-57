@@ -1,4 +1,4 @@
-﻿services:
+services:
   # -------------------------------------------------
   # BACKEND - FastAPI (Python / Uvicorn)
   # -------------------------------------------------
@@ -22,9 +22,8 @@
   # -------------------------------------------------
   # FRONTEND - React + Vite (Static Site)
   # -------------------------------------------------
-  - type: web
+  - type: static_site
     name: marineeye-frontend
-    runtime: static
     rootDir: project/frontend
     buildCommand: npm install && npm run build
     staticPublishPath: dist
