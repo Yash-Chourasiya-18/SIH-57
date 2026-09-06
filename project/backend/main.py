@@ -57,7 +57,7 @@ app.include_router(reports.router)
 app.include_router(settings.router)
 
 @app.get("/")
-def health_check():
+def root():
     return {
         "status": "online",
         "platform": "MarineEye - Autonomous Marine Intelligence Platform",
@@ -66,6 +66,11 @@ def health_check():
         "version": "2.0.0",
         "documentation": "/docs"
     }
+
+@app.get("/health")
+def health_check():
+    """Health check endpoint for Render deployment monitoring."""
+    return {"status": "ok", "service": "MarineEye Backend"}
 
 if __name__ == "__main__":
     import uvicorn
