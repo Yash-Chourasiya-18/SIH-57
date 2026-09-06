@@ -1,9 +1,9 @@
-previews:
+ï»¿previews:
   generation: automatic
 
 services:
   # -------------------------------------------------
-  # BACKEND — FastAPI (Python / Uvicorn)
+  # BACKEND - FastAPI (Python / Uvicorn)
   # -------------------------------------------------
   - type: web
     name: marineeye-backend
@@ -23,12 +23,11 @@ services:
         value: 3.11.0
 
   # -------------------------------------------------
-  # FRONTEND — React + Vite (Static Site)
+  # FRONTEND - React + Vite (Static Site)
   # -------------------------------------------------
   - type: web
     name: marineeye-frontend
     runtime: static
-    region: singapore
     plan: free
     rootDir: project/frontend
     buildCommand: npm install && npm run build
@@ -67,7 +66,7 @@ services:
           property: host
 
 # -------------------------------------------------
-# DATABASE — PostgreSQL
+# DATABASE - PostgreSQL
 # -------------------------------------------------
 databases:
   - name: marineeye-db
