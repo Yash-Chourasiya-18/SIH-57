@@ -37,7 +37,7 @@ services:
         fromService:
           name: marineeye-backend
           type: web
-          property: hostWithScheme
+          property: host
 
 # -------------------------------------------------
 # DATABASE - PostgreSQL

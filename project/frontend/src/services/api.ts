@@ -8,8 +8,9 @@ import {
   ObjectCategory
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL
-  ? `${import.meta.env.VITE_API_BASE_URL}/api`
+const rawApiBase = import.meta.env.VITE_API_BASE_URL;
+const API_BASE = rawApiBase
+  ? (rawApiBase.startsWith('http') ? `${rawApiBase}/api` : `https://${rawApiBase}/api`)
   : '/api';
 
 export const api = {
