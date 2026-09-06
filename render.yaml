@@ -22,8 +22,9 @@ services:
   # -------------------------------------------------
   # FRONTEND - React + Vite (Static Site)
   # -------------------------------------------------
-  - type: static_site
+  - type: web
     name: marineeye-frontend
+    runtime: static
     rootDir: project/frontend
     buildCommand: npm install && npm run build
     staticPublishPath: dist
