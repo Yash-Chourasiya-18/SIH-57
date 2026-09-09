@@ -11,63 +11,200 @@ import {
   Sparkles, 
   AlertTriangle,
   Send,
-  Building
+  Building,
+  ArrowLeft,
+  RefreshCw,
+  UserCheck,
+  XCircle,
+  HelpCircle,
+  Clock,
+  Layers,
+  Activity,
+  Crosshair,
+  BarChart2,
+  ShieldAlert,
+  Info
 } from 'lucide-react';
-import { api } from '../services/api';
-import { SurveyReport } from '../types';
+import { Detection } from '../types';
 
 interface ReportGenerationPageProps {
+  currentDetection?: Detection | null;
+  allDetections?: Detection[];
   setActiveTab: (tab: string) => void;
 }
 
-export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({ setActiveTab }) => {
-  const [report, setReport] = useState<SurveyReport | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [surveyor, setSurveyor] = useState<string>('Dr. Aris Thorne');
-  const [organization, setOrganization] = useState<string>('National Marine & Defense Intelligence Bureau');
+const FACTOR_LABELS: Record<string, string> = {
+  object_hazard:        'Object Classification Hazard',
+  physical_dimensions:  'Physical Dimensions & Span',
+  depth_vulnerability:  'Depth Vulnerability',
+  acoustic_signature:   'Acoustic Backscatter & Shadow',
+  ood_uncertainty:      'Out-of-Distribution Uncertainty',
+};
+
+export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({ 
+  currentDetection, 
+  allDetections,
+  setActiveTab 
+}) => {
+  // Fallback detection if page accessed directly without previous analysis
+  const defaultDet: Detection = {
+    id: 1,
+    detection_code: "DET-001",
+    scan_code: "SON-001",
+    image_url: "/static/sonar_images/son-001_fishing_net.jpg",
+    object_type: "Fishing Net",
+    confidence: 0.91,
+    risk_level: "HIGH",
+    risk_score: 82,
+    estimated_size: "8.4m × 2.1m",
+    estimated_depth: 42.0,
+    latitude: 11.0168,
+    longitude: 76.9558,
+    bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
+    acoustic_shadow_len_m: 3.2,
+    backscatter_intensity_db: -14.2,
+    entropy_score: 0.82,
+    is_anomaly: false,
+    ood_score: 0.12,
+    known_similarity: 0.91,
+    why_risk: "High lethal entanglement threat for marine fauna and propeller hazard at 42m bathymetry.",
+    recommendation: "Priority diver/ROV recovery operation recommended to mitigate ghost fishing.",
+    status: "Review",
+    factor_breakdown: {
+      object_hazard: 24.6,
+      physical_dimensions: 19,
+      depth_vulnerability: 15,
+      acoustic_signature: 25,
+      ood_uncertainty: 5
+    }
+  };
+
+  const activeDet = currentDetection || defaultDet;
+  const [generatedTime, setGeneratedTime] = useState<string>(() => new Date().toUTCString());
+  const [surveyor] = useState<string>('Dr. Aris Thorne');
+  const [organization] = useState<string>('National Marine & Defense Intelligence Bureau');
+  const [isCompiling, setIsCompiling] = useState<boolean>(false);
+
+  // ─── Human Verification State from Task #5 (localStorage) ─────────────────
+  const storageKey = `marineeye_verification_${activeDet.detection_code || activeDet.id}`;
+  const [verificationData, setVerificationData] = useState<{
+    status: string | null;
+    note: string;
+    updated_at: string | null;
+  }>({ status: null, note: '', updated_at: null });
 
   useEffect(() => {
-    async function loadReport() {
-      setLoading(true);
-      try {
-        const data = await api.generateReport(1);
-        setReport(data);
-      } catch (err) {
-        console.error('Failed to generate report', err);
-      } finally {
-        setLoading(false);
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setVerificationData({
+          status: parsed.status || null,
+          note: parsed.note || '',
+          updated_at: parsed.updated_at || null
+        });
+      } else {
+        setVerificationData({ status: null, note: '', updated_at: null });
       }
+    } catch {
+      setVerificationData({ status: null, note: '', updated_at: null });
     }
-    loadReport();
-  }, []);
+  }, [storageKey, activeDet.detection_code, activeDet.id]);
+
+  // ─── Survey Area: Check if present in detection metadata, fallback to Prototype Survey Area
+  const surveyArea = (activeDet as any)?.survey_area ||
+    (activeDet.metadata as any)?.survey_area ||
+    'Prototype Survey Area';
+
+  // ─── Sonar Evidence: Strictly from backend response, NO hardcoded fallbacks
+  const backscatterDisplay = activeDet.backscatter_intensity_db !== undefined && activeDet.backscatter_intensity_db !== null
+    ? `${activeDet.backscatter_intensity_db.toFixed(1)} dB`
+    : 'N/A';
+  const entropyDisplay = activeDet.entropy_score !== undefined && activeDet.entropy_score !== null
+    ? activeDet.entropy_score.toFixed(2)
+    : 'N/A';
+  const shadowDisplay = activeDet.acoustic_shadow_len_m !== undefined && activeDet.acoustic_shadow_len_m !== null
+    ? `${activeDet.acoustic_shadow_len_m.toFixed(1)} m`
+    : 'N/A';
+  const knownSimDisplay = activeDet.known_similarity !== undefined && activeDet.known_similarity !== null
+    ? `${Math.round(activeDet.known_similarity * 100)}%`
+    : 'N/A';
+  const oodScoreDisplay = activeDet.ood_score !== undefined && activeDet.ood_score !== null
+    ? `${Math.round(activeDet.ood_score * 100)}%`
+    : 'N/A';
+  const anomalyDisplay = activeDet.is_anomaly !== undefined
+    ? (activeDet.is_anomaly ? 'ANOMALOUS / OOD SIGNATURE' : 'NOMINAL IN-DISTRIBUTION')
+    : 'N/A';
+  const acousticProfile = (activeDet.metadata as any)?.acoustic_profile || 'Not Available';
+
+  // Handle re-compiling report
+  const handleGenerateReport = () => {
+    setIsCompiling(true);
+    setTimeout(() => {
+      setGeneratedTime(new Date().toUTCString());
+      setIsCompiling(false);
+    }, 400);
+  };
 
   const handlePrint = () => {
     window.print();
   };
 
   const handleDownloadCSV = () => {
-    if (!report) return;
-    const headers = ["Report Code", "Title", "Survey Area", "Risk Level", "Detections Count", "Executive Summary", "Recommendation", "Generated At"];
+    const headers = [
+      "Report Ref",
+      "Detection Code",
+      "Object Type",
+      "Confidence",
+      "Risk Level",
+      "Risk Score",
+      "Depth (m)",
+      "Latitude",
+      "Longitude",
+      "Survey Area",
+      "Backscatter",
+      "Entropy",
+      "Shadow Length",
+      "OOD Score",
+      "Human Verification Status",
+      "Human Verification Note",
+      "Generated At"
+    ];
     const rows = [[
-      report.report_code,
-      `"${report.title}"`,
-      `"${report.survey_area}"`,
-      report.risk_level,
-      report.detections_count,
-      `"${report.executive_summary.replace(/"/g, '""')}"`,
-      `"${report.recommended_action.replace(/"/g, '""')}"`,
-      report.generated_at
+      `REP-${activeDet.detection_code}`,
+      activeDet.detection_code,
+      `"${activeDet.object_type}"`,
+      activeDet.confidence,
+      activeDet.risk_level,
+      activeDet.risk_score,
+      activeDet.estimated_depth,
+      activeDet.latitude.toFixed(5),
+      activeDet.longitude.toFixed(5),
+      `"${surveyArea}"`,
+      `"${backscatterDisplay}"`,
+      `"${entropyDisplay}"`,
+      `"${shadowDisplay}"`,
+      `"${oodScoreDisplay}"`,
+      `"${verificationData.status || 'PENDING OPERATOR REVIEW'}"`,
+      `"${verificationData.note.replace(/"/g, '""')}"`,
+      `"${generatedTime}"`
     ]];
 
     const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `${report.report_code}_Report.csv`);
+    link.setAttribute("download", `MarineEye_Report_${activeDet.detection_code}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
+
+  // Normalized Bounding Box Pct matching SonarCanvas
+  const bboxLeft = activeDet.bbox ? `${activeDet.bbox.x * 100}%` : '0%';
+  const bboxTop = activeDet.bbox ? `${activeDet.bbox.y * 100}%` : '0%';
+  const bboxWidth = activeDet.bbox ? `${activeDet.bbox.w * 100}%` : '0%';
+  const bboxHeight = activeDet.bbox ? `${activeDet.bbox.h * 100}%` : '0%';
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -76,19 +213,32 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({ setA
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">
         <div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setActiveTab('results')}
+              className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Detection Dossier</span>
+            </button>
+            <span className="text-slate-600 font-mono">•</span>
             <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
-              HYDROGRAPHIC DOSSIER
-            </span>
-            <span className="text-slate-400 text-xs font-mono">
-              DEFENSE INTELLIGENCE DISPATCH
+              OFFICIAL HYDROGRAPHIC DISPATCH
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-sans mt-1">
-            Underwater Anomaly & Marine Hazard Survey Report
+            Marine Survey & Sonar Detection Report
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={handleGenerateReport}
+            disabled={isCompiling}
+            className="px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isCompiling ? 'animate-spin' : ''}`} />
+            <span>Generate Detection Report</span>
+          </button>
           <button
             onClick={handleDownloadCSV}
             className="px-4 py-2 rounded-xl bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all"
@@ -109,7 +259,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({ setA
       {/* Official Survey Document Card (Printable) */}
       <div className="glass-panel p-8 sm:p-12 rounded-3xl border border-cyan-500/30 bg-ocean-950 text-slate-100 shadow-2xl space-y-8 print:p-0 print:border-none print:shadow-none print:bg-white print:text-black">
         
-        {/* Document Header with Official Insignia */}
+        {/* ─── 1. REPORT HEADER ──────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-cyan-500/30 print:border-black">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
@@ -118,133 +268,287 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({ setA
                 MarineEye<span className="text-cyan-400 print:text-black">.AI</span>
               </span>
             </div>
-            <div className="text-xs text-slate-400 print:text-slate-600 font-mono">
-              Autonomous Side-Scan Sonar Marine Intelligence Bureau
+            <div className="text-xs text-slate-300 print:text-slate-700 font-mono font-semibold">
+              Autonomous Marine Intelligence Platform
             </div>
             <div className="text-[11px] text-cyan-400 print:text-slate-800 font-mono">
-              Hydrographic Standard S-44 • NAVAREA VIII Protocol
+              Hydrographic Side-Scan Sonar Marine Debris & Anomaly Detection Report
             </div>
           </div>
 
           <div className="text-left sm:text-right space-y-1 font-mono text-xs">
             <div className="text-cyan-400 print:text-black font-bold text-sm">
-              REPORT REF: {report?.report_code || 'REP-2026-0042'}
+              REPORT REF: REP-{activeDet.detection_code}
             </div>
             <div className="text-slate-400 print:text-slate-600 text-[11px]">
-              DATE: {report?.generated_at || '2026-03-01 10:45 UTC'}
+              DATE / TIME: {generatedTime}
             </div>
-            <div className="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-red-950 text-red-400 border border-red-500/40 print:bg-slate-200 print:text-black">
-              PRIORITY HAZARD RATING: {report?.risk_level || 'HIGH'}
+            <div className="inline-block px-2.5 py-0.5 rounded text-[10px] font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/40 print:bg-slate-200 print:text-black">
+              SURVEYOR: {surveyor} ({organization})
             </div>
           </div>
         </div>
 
-        {/* Survey Metadata Matrix */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300">
-          <div>
-            <span className="text-slate-400 print:text-slate-500 block text-[10px]">SURVEY AREA</span>
-            <span className="font-bold text-slate-200 print:text-black">{report?.survey_area || 'Arabian Sea - Sector 7'}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 print:text-slate-500 block text-[10px]">ACOUSTIC TRANSDUCER</span>
-            <span className="font-bold text-slate-200 print:text-black">455 kHz Dual Side-Scan</span>
-          </div>
-          <div>
-            <span className="text-slate-400 print:text-slate-500 block text-[10px]">TOWFISH ALTITUDE</span>
-            <span className="font-bold text-slate-200 print:text-black">12.5m (Range: 75m)</span>
-          </div>
-          <div>
-            <span className="text-slate-400 print:text-slate-500 block text-[10px]">INVESTIGATOR</span>
-            <span className="font-bold text-slate-200 print:text-black">{report?.surveyor_name || surveyor}</span>
+        {/* ─── 2. DETECTION SUMMARY ─────────────────────────────────────────── */}
+        <div className="space-y-3">
+          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
+            <Crosshair className="w-4 h-4 text-cyan-400 print:text-black" />
+            1. DETECTION SUMMARY
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300">
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Detection ID</span>
+              <span className="font-bold text-cyan-300 print:text-black">{activeDet.detection_code}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Object Type</span>
+              <span className="font-bold text-white print:text-black">{activeDet.object_type}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">AI Confidence</span>
+              <span className="font-bold text-cyan-400 print:text-black">{Math.round(activeDet.confidence * 100)}% ({activeDet.confidence.toFixed(2)})</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Risk Level</span>
+              <span className={`font-bold ${
+                activeDet.risk_level === 'CRITICAL' ? 'text-red-400' :
+                activeDet.risk_level === 'HIGH' ? 'text-orange-400' :
+                activeDet.risk_level === 'MEDIUM' ? 'text-amber-300' :
+                'text-emerald-400'
+              } print:text-black`}>
+                {activeDet.risk_level}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Risk Score</span>
+              <span className="font-bold text-white print:text-black">{activeDet.risk_score} / 100</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Estimated Depth</span>
+              <span className="font-bold text-slate-200 print:text-black">{activeDet.estimated_depth.toFixed(1)} m</span>
+            </div>
           </div>
         </div>
 
-        {/* Executive Summary */}
-        <div className="space-y-2">
-          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider">
-            1. EXECUTIVE SUMMARY & ACOUSTIC FINDINGS
+        {/* ─── 3. SONAR ACOUSTIC EVIDENCE ────────────────────────────────────── */}
+        <div className="space-y-3">
+          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
+            <Activity className="w-4 h-4 text-cyan-400 print:text-black" />
+            2. SONAR ACOUSTIC EVIDENCE & SIGNAL TELEMETRY
           </h3>
-          <p className="text-xs leading-relaxed text-slate-300 print:text-black bg-slate-900/50 print:bg-transparent p-4 rounded-2xl border border-slate-800 print:border-none">
-            {report?.executive_summary || 
-              "Automated acoustic analysis conducted on Side-Scan Sonar survey at depth 42.0m identified primary target as an abandoned ghost fishing net with high entanglement hazard for benthic ecosystems and subsurface navigation. Total surveyed area: 342.8 sq km with 91.4% model confidence."
-            }
-          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300">
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Backscatter Intensity</span>
+              <span className="font-bold text-cyan-300 print:text-black">{backscatterDisplay}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Entropy Score</span>
+              <span className="font-bold text-blue-300 print:text-black">{entropyDisplay}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Acoustic Shadow</span>
+              <span className="font-bold text-violet-300 print:text-black">{shadowDisplay}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Known Similarity</span>
+              <span className="font-bold text-emerald-300 print:text-black">{knownSimDisplay}</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">OOD Score</span>
+              <span className={`font-bold ${activeDet.ood_score > 0.6 ? 'text-amber-400' : 'text-slate-300'} print:text-black`}>
+                {oodScoreDisplay}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Anomaly Status</span>
+              <span className={`font-bold text-[10px] ${activeDet.is_anomaly ? 'text-fuchsia-400' : 'text-emerald-400'} print:text-black`}>
+                {anomalyDisplay}
+              </span>
+            </div>
+          </div>
+
+          {/* Acoustic Profile / Interpretation Sentence */}
+          <div className="p-3.5 rounded-xl bg-slate-900/50 border border-slate-800/80 text-xs text-slate-300 print:bg-transparent print:text-black print:border-none leading-relaxed">
+            <span className="text-slate-400 print:text-slate-600 font-mono text-[10px] block mb-0.5">ACOUSTIC PROFILE INTERPRETATION:</span>
+            {acousticProfile}
+          </div>
         </div>
 
-        {/* Sonar High-Res Visual Capture Crop */}
-        <div className="space-y-2">
-          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider">
-            2. ACOUSTIC WATERFALL RADIOMETRIC CAPTURE
+        {/* ─── 4. LOCATION & GEOSPATIAL FIX ─────────────────────────────────── */}
+        <div className="space-y-3">
+          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
+            <Compass className="w-4 h-4 text-cyan-400 print:text-black" />
+            3. GEOSPATIAL LOCATION & BATHYMETRIC FIX
           </h3>
-          <div className="relative aspect-[21/9] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300">
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">WGS-84 Latitude</span>
+              <span className="font-bold text-cyan-300 print:text-black">{activeDet.latitude.toFixed(5)}° N</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">WGS-84 Longitude</span>
+              <span className="font-bold text-cyan-300 print:text-black">{activeDet.longitude.toFixed(5)}° E</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Estimated Depth</span>
+              <span className="font-bold text-slate-200 print:text-black">{activeDet.estimated_depth.toFixed(1)} m</span>
+            </div>
+            <div>
+              <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Survey Area</span>
+              <span className="font-bold text-slate-200 print:text-black">{surveyArea}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* ─── 5. HUMAN VERIFICATION (TASK #5) ──────────────────────────────── */}
+        <div className="space-y-3">
+          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-cyan-400 print:text-black" />
+            4. HUMAN-IN-THE-LOOP VERIFICATION AUDIT
+          </h3>
+          <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-slate-400 print:text-slate-600 text-[10px] uppercase">AUDIT DECISION:</span>
+                {verificationData.status ? (
+                  verificationData.status === 'CONFIRMED' ? (
+                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50 print:bg-emerald-100 print:text-emerald-900">
+                      CONFIRMED
+                    </span>
+                  ) : verificationData.status === 'REJECTED / FALSE POSITIVE' ? (
+                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-500/50 print:bg-rose-100 print:text-rose-900">
+                      REJECTED / FALSE POSITIVE
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-500/50 print:bg-amber-100 print:text-amber-900">
+                      UNKNOWN / NEEDS REVIEW
+                    </span>
+                  )
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700 print:bg-slate-200 print:text-slate-800">
+                    PENDING OPERATOR REVIEW
+                  </span>
+                )}
+              </div>
+
+              {verificationData.updated_at && (
+                <div className="text-[10px] text-slate-400 print:text-slate-600">
+                  TIMESTAMP: {new Date(verificationData.updated_at).toLocaleString()}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <span className="text-slate-400 print:text-slate-600 block text-[10px] uppercase mb-1">OPERATOR OBSERVATION NOTE:</span>
+              <p className="text-xs text-slate-200 print:text-black italic bg-slate-950/60 print:bg-transparent p-2.5 rounded-xl border border-slate-800 print:border-none">
+                {verificationData.note ? `"${verificationData.note}"` : "No operator observation note logged."}
+              </p>
+            </div>
+
+            <div className="text-[10px] text-slate-500 print:text-slate-600">
+              Note: Human verification operates as a non-destructive audit layer. The system classification ({activeDet.object_type}) and machine-learned telemetry remain strictly preserved.
+            </div>
+          </div>
+        </div>
+
+        {/* ─── 6. RISK FACTOR BREAKDOWN ─────────────────────────────────────── */}
+        {activeDet.factor_breakdown && (
+          <div className="space-y-3">
+            <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
+              <BarChart2 className="w-4 h-4 text-cyan-400 print:text-black" />
+              5. EXPLAINABLE RISK FACTOR BREAKDOWN (Backend Risk Engine)
+            </h3>
+            <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300 space-y-2.5">
+              {Object.entries(activeDet.factor_breakdown).map(([key, score]) => (
+                <div key={key} className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-300 print:text-black">{FACTOR_LABELS[key] || key}</span>
+                    <span className="text-cyan-400 print:text-black font-bold">{score} pts</span>
+                  </div>
+                  <div className="w-full bg-slate-800 print:bg-slate-300 h-1.5 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-cyan-600 to-cyan-400 print:bg-slate-800"
+                      style={{ width: `${Math.max(0, Math.min(100, ((score as number) / 30) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+              <div className="pt-2 text-[10px] text-slate-400 print:text-slate-600 flex items-center justify-between">
+                <span>Aggregated Environmental & Navigational Threat Score:</span>
+                <span className="font-bold text-cyan-300 print:text-black">{activeDet.risk_score} / 100 ({activeDet.risk_level})</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── 7. SONAR IMAGE & BOUNDING BOX VISUALIZATION ─────────────────── */}
+        <div className="space-y-3">
+          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
+            <Layers className="w-4 h-4 text-cyan-400 print:text-black" />
+            6. SIDE-SCAN SONAR RADIOMETRIC VISUALIZATION & BOUNDING BOX
+          </h3>
+          <div className="relative aspect-[21/9] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 print:border-black">
             <img
-              src="/static/sonar_images/son-001_fishing_net.jpg"
-              alt="Sonar Radiometric Crop"
+              src={activeDet.image_url}
+              alt={`Sonar Imagery for ${activeDet.object_type}`}
               className="w-full h-full object-cover"
               style={{ filter: 'sepia(0.6) saturate(1.8) hue-rotate(5deg) contrast(1.15)' }}
             />
-            <div className="absolute top-3 left-3 px-2 py-1 rounded bg-ocean-950/90 font-mono text-[10px] text-cyan-400 border border-cyan-500/30">
-              TARGET BBOX OVERLAY: [X: 0.32, Y: 0.26, W: 0.36, H: 0.38]
+            {/* Center Nadir Guideline */}
+            <div className="absolute inset-y-0 left-1/2 w-0.5 border-l border-dashed border-cyan-400/50 pointer-events-none" />
+
+            {/* Bounding Box corresponding to SonarCanvas */}
+            {activeDet.bbox && (
+              <div
+                className="absolute border-2 border-cyan-400 bg-cyan-500/20 shadow-lg shadow-cyan-500/30 transition-all rounded-sm"
+                style={{
+                  left: bboxLeft,
+                  top: bboxTop,
+                  width: bboxWidth,
+                  height: bboxHeight,
+                }}
+              >
+                <div className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-ocean-950/90 text-[9px] font-mono text-cyan-300 border border-cyan-500/40 whitespace-nowrap">
+                  {activeDet.detection_code}: {activeDet.object_type} ({Math.round(activeDet.confidence * 100)}%)
+                </div>
+              </div>
+            )}
+
+            <div className="absolute bottom-3 right-3 px-2 py-1 rounded bg-ocean-950/90 font-mono text-[10px] text-cyan-400 border border-cyan-500/30 print:bg-white print:text-black">
+              BBOX: [X: {activeDet.bbox?.x.toFixed(2)}, Y: {activeDet.bbox?.y.toFixed(2)}, W: {activeDet.bbox?.w.toFixed(2)}, H: {activeDet.bbox?.h.toFixed(2)}]
             </div>
           </div>
         </div>
 
-        {/* Detected Targets Registry Table */}
+        {/* ─── Actionable Recommendation ────────────────────────────────────── */}
         <div className="space-y-2">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider">
-            3. DETECTED ANOMALY CLASSIFICATION TABLE
+            7. RECOMMENDED OPERATIONAL ACTION
           </h3>
-          <div className="overflow-x-auto rounded-xl border border-slate-800 print:border-black">
-            <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-slate-900 text-slate-400 print:bg-slate-200 print:text-black text-[10px] uppercase">
-                <tr>
-                  <th className="p-3">Target ID</th>
-                  <th className="p-3">Object Type</th>
-                  <th className="p-3">AI Conf.</th>
-                  <th className="p-3">Risk Level</th>
-                  <th className="p-3">Size (Span)</th>
-                  <th className="p-3">Depth</th>
-                  <th className="p-3">Acoustic Shadow</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800 print:divide-slate-300 text-slate-300 print:text-black">
-                <tr>
-                  <td className="p-3 font-bold text-cyan-300 print:text-black">DET-001</td>
-                  <td className="p-3 font-sans font-semibold">Fishing Net (Ghost Gear)</td>
-                  <td className="p-3 text-cyan-400 print:text-black">91%</td>
-                  <td className="p-3"><span className="text-orange-400 print:text-black font-bold">82 / HIGH</span></td>
-                  <td className="p-3">8.4m × 2.1m</td>
-                  <td className="p-3">42.0m</td>
-                  <td className="p-3">3.2m Shadow</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="p-4 rounded-2xl bg-cyan-950/30 print:bg-slate-100 border border-cyan-500/30 print:border-black text-xs text-slate-200 print:text-black leading-relaxed">
+            <strong className="text-cyan-300 print:text-black">Hydrographic Dispatch Protocol:</strong> {activeDet.recommendation}
           </div>
         </div>
 
-        {/* Recommended Action Protocol */}
-        <div className="space-y-2">
-          <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider">
-            4. ACTIONABLE HYDROGRAPHIC DISPATCH & MITIGATION
-          </h3>
-          <div className="p-4 rounded-2xl bg-cyan-950/30 print:bg-slate-100 border border-cyan-500/30 print:border-black text-xs text-slate-200 print:text-black leading-relaxed">
-            <strong className="text-cyan-300 print:text-black">Operational Recommendation:</strong> {report?.recommended_action || 
-              "Deploy Remotely Operated Vehicle (ROV) with hydraulic cutter assembly for targeted debris extraction. Transmit safety notice to local fishing fleets and port authority."
-            }
-          </div>
+        {/* ─── 8. PROTOTYPE DISCLOSURE ──────────────────────────────────────── */}
+        <div className="p-4 rounded-2xl bg-slate-900/60 border border-amber-500/30 font-mono text-[11px] text-amber-300/90 print:border-black print:text-black print:bg-slate-100 leading-relaxed flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 print:text-black" />
+          <span>
+            <strong>Prototype Disclosure:</strong> This report is generated by the MarineEye prototype. The current detection layer uses deterministic prototype scenarios for demonstration and is intended to be replaced by a trained sonar-specific detection model in production.
+          </span>
         </div>
 
         {/* Signatures & Certification */}
-        <div className="pt-8 border-t border-slate-800 print:border-black flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 font-mono text-xs text-slate-400 print:text-black">
+        <div className="pt-6 border-t border-slate-800 print:border-black flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 font-mono text-xs text-slate-400 print:text-black">
           <div className="space-y-1">
             <div className="text-slate-200 print:text-black font-bold">
-              CERTIFIED HYDROGRAPHER SIGNATURE
+              CERTIFIED SURVEYOR SIGNATURE
             </div>
             <div className="font-sans italic text-cyan-400 print:text-black text-sm">
-              Team Alpha Regiment
+              {surveyor}
             </div>
             <div className="text-[10px]">
-              MarineEye Intelligence Labs — Team Alpha Regiment
+              {organization}
             </div>
           </div>
 
@@ -253,10 +557,10 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({ setA
               SYSTEM ARCHITECTURE STATUS
             </div>
             <div className="text-emerald-400 print:text-black font-bold">
-              AI INFERENCE VERIFIED • ALPHA REGIMENT
+              DETERMINISTIC SIMULATION ENGINE • VERIFIED
             </div>
             <div className="text-[10px]">
-              MarineEye AI Engine v2.0
+              MarineEye Autonomous Intelligence Platform v2.0
             </div>
           </div>
         </div>

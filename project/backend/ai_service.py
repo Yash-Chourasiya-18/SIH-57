@@ -1,9 +1,17 @@
-import time
-import random
 import math
 from typing import List, Dict, Any, Optional
 
+# ---------------------------------------------------------------------------
+# Prototype simulation data — intended to be replaced by a trained sonar
+# detection model (e.g., YOLO-v8 / SegFormer fine-tuned on SSS imagery)
+# in production. All values below are curated domain-realistic constants
+# chosen to demonstrate a representative output for each marine debris class.
+# ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
 # Realistic Marine Object Knowledge Base & Risk Profiling
+# (unchanged from original — used by calculate_risk_score)
+# ---------------------------------------------------------------------------
 OBJECT_PROFILES = {
     "Fishing Net": {
         "hazard_type": "Ghost Fishing Gear / Entanglement Hazard",
@@ -67,9 +75,240 @@ OBJECT_PROFILES = {
     }
 }
 
+# ---------------------------------------------------------------------------
+# PROTOTYPE SCENARIO DATASET
+# Prototype simulation data — intended to be replaced by a trained sonar
+# detection model in production.
+#
+# Each entry represents a canonical fixed-output scenario for one object
+# class. These values are domain-realistic and were chosen to remain
+# internally consistent (e.g. acoustic_shadow_len_m ≈ length_m × 1.45).
+#
+# Fields:
+#   confidence            — classifier confidence score (0.0–1.0)
+#   width_m               — cross-track extent of target in metres
+#   length_m              — along-track extent of target in metres
+#   depth_m               — bathymetric depth of target in metres
+#   latitude              — WGS-84 latitude (decimal degrees)
+#   longitude             — WGS-84 longitude (decimal degrees)
+#   bbox                  — normalised bounding box {x, y, w, h} ∈ [0,1]
+#   backscatter_intensity_db — mean acoustic backscatter in dB (negative)
+#   entropy_score         — texture entropy of target patch (0.0–1.0)
+#   acoustic_shadow_len_m — length of acoustic shadow cast by target
+#   is_anomaly            — True only for Out-of-Distribution detections
+#   ood_score             — OOD probability (0=known, 1=fully anomalous)
+#   known_similarity      — cosine similarity to nearest known-class centroid
+# ---------------------------------------------------------------------------
+PROTOTYPE_SCENARIOS: Dict[str, Dict[str, Any]] = {
+    "Fishing Net": {
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        "confidence": 0.94,
+        "width_m": 6.8,
+        "length_m": 2.1,
+        "depth_m": 42.6,
+        "latitude": 11.01680,
+        "longitude": 76.95580,
+        "bbox": {"x": 0.32, "y": 0.26, "w": 0.36, "h": 0.38},
+        "backscatter_intensity_db": -14.2,
+        "entropy_score": 0.82,
+        "acoustic_shadow_len_m": 3.0,
+        "is_anomaly": False,
+        "ood_score": 0.11,
+        "known_similarity": 0.93,
+    },
+    "Metal Debris": {
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        "confidence": 0.87,
+        "width_m": 4.8,
+        "length_m": 2.4,
+        "depth_m": 36.0,
+        "latitude": 11.02310,
+        "longitude": 76.96120,
+        "bbox": {"x": 0.40, "y": 0.34, "w": 0.24, "h": 0.26},
+        "backscatter_intensity_db": -12.8,
+        "entropy_score": 0.71,
+        "acoustic_shadow_len_m": 3.5,
+        "is_anomaly": False,
+        "ood_score": 0.09,
+        "known_similarity": 0.91,
+    },
+    "Plastic Debris": {
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        "confidence": 0.85,
+        "width_m": 3.2,
+        "length_m": 1.8,
+        "depth_m": 22.0,
+        "latitude": 11.03400,
+        "longitude": 76.97400,
+        "bbox": {"x": 0.45, "y": 0.38, "w": 0.20, "h": 0.22},
+        "backscatter_intensity_db": -21.5,
+        "entropy_score": 0.68,
+        "acoustic_shadow_len_m": 2.6,
+        "is_anomaly": False,
+        "ood_score": 0.13,
+        "known_similarity": 0.89,
+    },
+    "Ship Debris": {
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        "confidence": 0.96,
+        "width_m": 18.5,
+        "length_m": 8.2,
+        "depth_m": 28.5,
+        "latitude": 11.01120,
+        "longitude": 76.94900,
+        "bbox": {"x": 0.28, "y": 0.22, "w": 0.44, "h": 0.48},
+        "backscatter_intensity_db": -13.1,
+        "entropy_score": 0.76,
+        "acoustic_shadow_len_m": 11.9,
+        "is_anomaly": False,
+        "ood_score": 0.07,
+        "known_similarity": 0.96,
+    },
+    "Rock / Natural Object": {
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        "confidence": 0.91,
+        "width_m": 5.4,
+        "length_m": 3.8,
+        "depth_m": 18.0,
+        "latitude": 11.00800,
+        "longitude": 76.94100,
+        "bbox": {"x": 0.38, "y": 0.30, "w": 0.28, "h": 0.30},
+        "backscatter_intensity_db": -17.4,
+        "entropy_score": 0.58,
+        "acoustic_shadow_len_m": 5.5,
+        "is_anomaly": False,
+        "ood_score": 0.06,
+        "known_similarity": 0.94,
+    },
+    "Unknown Anomaly": {
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        "confidence": 0.78,
+        "width_m": 6.2,
+        "length_m": 5.8,
+        "depth_m": 51.0,
+        "latitude": 11.02820,
+        "longitude": 76.96710,
+        "bbox": {"x": 0.35, "y": 0.28, "w": 0.30, "h": 0.36},
+        "backscatter_intensity_db": -16.9,
+        "entropy_score": 0.86,
+        "acoustic_shadow_len_m": 8.4,
+        "is_anomaly": True,
+        "ood_score": 0.83,
+        "known_similarity": 0.21,
+    },
+}
+
+# ---------------------------------------------------------------------------
+# Filename keyword → scenario class mapping
+# (Prototype simulation data — intended to be replaced by a trained sonar
+#  detection model in production.)
+#
+# Keys are lowercase substrings to match against the uploaded filename.
+# Earlier entries take priority (first match wins).
+# ---------------------------------------------------------------------------
+_FILENAME_KEYWORD_MAP: List[tuple] = [
+    ("fishing",  "Fishing Net"),
+    ("net",      "Fishing Net"),
+    ("metal",    "Metal Debris"),
+    ("steel",    "Metal Debris"),
+    ("iron",     "Metal Debris"),
+    ("plastic",  "Plastic Debris"),
+    ("polymer",  "Plastic Debris"),
+    ("trash",    "Plastic Debris"),
+    ("ship",     "Ship Debris"),
+    ("hull",     "Ship Debris"),
+    ("wreck",    "Ship Debris"),
+    ("vessel",   "Ship Debris"),
+    ("rock",     "Rock / Natural Object"),
+    ("reef",     "Rock / Natural Object"),
+    ("coral",    "Rock / Natural Object"),
+    ("natural",  "Rock / Natural Object"),
+    ("boulder",  "Rock / Natural Object"),
+    ("unknown",  "Unknown Anomaly"),
+    ("anomaly",  "Unknown Anomaly"),
+    ("ood",      "Unknown Anomaly"),
+    ("uxa",      "Unknown Anomaly"),
+]
+
+# Demo scan-code prefix → scenario class fallback
+# (used when no filename and no preset_type is available)
+_SCAN_CODE_MAP: Dict[str, str] = {
+    "SON-001": "Fishing Net",
+    "SON-002": "Metal Debris",
+    "SON-003": "Unknown Anomaly",
+    "SON-004": "Ship Debris",
+    "SON-005": "Plastic Debris",
+    "SON-006": "Rock / Natural Object",
+}
+
+
+def _resolve_scenario_key(
+    preset_type: Optional[str],
+    original_filename: str,
+    scan_code: str,
+) -> str:
+    """
+    Deterministically maps analysis inputs to one of the 6 prototype
+    scenario classes.  No randomness — same inputs always return the
+    same class key.
+
+    STRICT priority chain — a higher-priority match ALWAYS wins and
+    immediately returns.  A lower-priority rule can NEVER override a
+    higher-priority match:
+
+        1. preset_type   — explicit API caller override
+        2. filename      — keyword matching on the original upload name
+        3. scan_code     — SON-00x prefix fallback for demo scans only
+        4. default       — "Unknown Anomaly" (safe, never random)
+
+    Example (filename wins over scan_code):
+        rock_test.png + SON-001  →  "Rock / Natural Object"   (step 2)
+                         NOT     →  "Fishing Net"             (step 3, skipped)
+
+    Prototype simulation data — intended to be replaced by a trained
+    sonar detection model in production.
+    """
+    # Step 1 — Explicit preset_type from the API caller.
+    # Highest priority. If provided and valid, the chain ends here.
+    if preset_type and preset_type in PROTOTYPE_SCENARIOS:
+        return preset_type
+
+    # Step 2 — Filename keyword matching (case-insensitive, first match wins).
+    # ALWAYS evaluated before scan_code. A filename match ends the chain —
+    # the scan_code lookup (step 3) is NEVER reached when a keyword is found.
+    fname_lower = original_filename.lower()
+    for keyword, class_name in _FILENAME_KEYWORD_MAP:
+        if keyword in fname_lower:
+            return class_name  # chain ends here; step 3 is NOT reached
+
+    # Step 3 — Scan-code prefix lookup.
+    # Only reached when no filename keyword matched (step 2 found nothing).
+    # Applies to the built-in demo scans SON-001 through SON-006.
+    for prefix, class_name in _SCAN_CODE_MAP.items():
+        if scan_code.startswith(prefix):
+            return class_name
+
+    # Step 4 — Safe default. Never random.
+    return "Unknown Anomaly"
+
+
 class SonarAIEngine:
     """
-    Modular AI Acoustic Inference & Anomaly Detection Pipeline
+    Modular AI Acoustic Inference & Anomaly Detection Pipeline.
+
+    PROTOTYPE NOTE: This class currently operates as a deterministic
+    scenario simulation engine. Each supported object class maps to a
+    fixed, curated set of output values defined in PROTOTYPE_SCENARIOS.
+    The architecture is designed for a clean drop-in replacement by a
+    real YOLO/SegFormer/ONNX inference pipeline once training data is
+    available.
+
     Designed to interface with PyTorch/ONNX vision models in production.
     """
 
@@ -85,8 +324,11 @@ class SonarAIEngine:
         sensitivity: float = 0.8
     ) -> Dict[str, Any]:
         """
-        Explainable AI (XAI) Risk Assessment Engine
+        Explainable AI (XAI) Risk Assessment Engine.
         Calculates 0-100 composite risk based on 5 quantifiable factors.
+
+        This method is UNCHANGED from the original — only its inputs are
+        now deterministic (sourced from PROTOTYPE_SCENARIOS).
         """
         profile = OBJECT_PROFILES.get(object_type, OBJECT_PROFILES["Unknown Anomaly"])
         base = profile["base_risk"]
@@ -108,7 +350,13 @@ class SonarAIEngine:
         calibration_factor = round(sensitivity * 15)
 
         # Composite Score (bounded 0 - 100)
-        raw_score = round((base * 0.4) + (size_factor * 0.2) + (depth_factor * 0.15) + (hazard_factor * 0.15) + (uncertainty_factor * 0.1))
+        raw_score = round(
+            (base * 0.4)
+            + (size_factor * 0.2)
+            + (depth_factor * 0.15)
+            + (hazard_factor * 0.15)
+            + (uncertainty_factor * 0.1)
+        )
         final_score = max(5, min(98, raw_score))
 
         if final_score >= 85:
@@ -156,73 +404,80 @@ class SonarAIEngine:
     ) -> List[Dict[str, Any]]:
         """
         Executes multi-step AI sonar detection and returns structured detections.
+
+        PROTOTYPE NOTE: All output values are sourced from PROTOTYPE_SCENARIOS —
+        a centralized deterministic configuration dataset. No random values are
+        generated. The same input scenario will always produce identical output.
+
+        Prototype simulation data — intended to be replaced by a trained sonar
+        detection model in production.
         """
+        # ------------------------------------------------------------------
+        # Step 1: Resolve which scenario class to use — deterministically.
+        # No randomness. Same inputs → same class key always.
+        # ------------------------------------------------------------------
+        original_filename = image_metadata.get("original_filename", "")
+        scan_code = image_metadata.get("scan_code", "")
+
+        scenario_key = _resolve_scenario_key(
+            preset_type=preset_type,
+            original_filename=original_filename,
+            scan_code=scan_code,
+        )
+
+        # Respect enabled_categories filter — fall back to Unknown Anomaly
+        # if the resolved class has been disabled by the caller.
         enabled = enabled_categories or self.supported_categories
+        if scenario_key not in enabled:
+            scenario_key = "Unknown Anomaly"
 
-        # Determine detection scenario
-        if preset_type and preset_type in OBJECT_PROFILES:
-            target_class = preset_type
-        else:
-            target_class = random.choice(enabled) if enabled else "Fishing Net"
+        # ------------------------------------------------------------------
+        # Step 2: Load fixed scenario values — no random calls anywhere.
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        # ------------------------------------------------------------------
+        scenario = PROTOTYPE_SCENARIOS[scenario_key]
 
-        is_unknown = (target_class == "Unknown Anomaly")
+        is_unknown = (scenario_key == "Unknown Anomaly")
 
-        # Realistic confidence based on class and threshold
-        confidence = round(random.uniform(max(0.72, confidence_threshold), 0.96), 2)
-        if is_unknown:
-            confidence = round(random.uniform(0.74, 0.84), 2)
-            known_similarity = round(random.uniform(0.12, 0.28), 2)
-            ood_score = round(random.uniform(0.72, 0.91), 2)
-        else:
-            known_similarity = round(random.uniform(0.85, 0.97), 2)
-            ood_score = round(random.uniform(0.05, 0.18), 2)
+        # Caller-supplied metadata takes priority over scenario defaults
+        # (preserves backward-compat with depth/lat/lng from scan record)
+        depth_m = image_metadata.get("depth_m") or scenario["depth_m"]
+        lat     = image_metadata.get("latitude")  or scenario["latitude"]
+        lng     = image_metadata.get("longitude") or scenario["longitude"]
 
-        # Coordinate and dimension calculations
-        depth_m = image_metadata.get("depth_m", round(random.uniform(28.0, 65.0), 1))
-        lat = image_metadata.get("latitude", 11.0168 + random.uniform(-0.02, 0.02))
-        lng = image_metadata.get("longitude", 76.9558 + random.uniform(-0.02, 0.02))
-
-        # Size simulation
-        if target_class == "Ship Debris":
-            width_m = round(random.uniform(14.0, 26.0), 1)
-            length_m = round(random.uniform(6.0, 12.0), 1)
-            bbox = {"x": 0.28, "y": 0.22, "w": 0.44, "h": 0.48}
-        elif target_class == "Fishing Net":
-            width_m = round(random.uniform(7.0, 11.5), 1)
-            length_m = round(random.uniform(1.8, 3.2), 1)
-            bbox = {"x": 0.32, "y": 0.26, "w": 0.36, "h": 0.38}
-        elif target_class == "Metal Debris":
-            width_m = round(random.uniform(3.5, 6.0), 1)
-            length_m = round(random.uniform(2.0, 3.5), 1)
-            bbox = {"x": 0.40, "y": 0.34, "w": 0.24, "h": 0.26}
-        elif target_class == "Plastic Debris":
-            width_m = round(random.uniform(2.5, 4.8), 1)
-            length_m = round(random.uniform(1.2, 2.6), 1)
-            bbox = {"x": 0.45, "y": 0.38, "w": 0.20, "h": 0.22}
-        elif target_class == "Unknown Anomaly":
-            width_m = round(random.uniform(5.0, 9.0), 1)
-            length_m = round(random.uniform(4.0, 7.5), 1)
-            bbox = {"x": 0.35, "y": 0.28, "w": 0.30, "h": 0.36}
-        else: # Rock / Natural
-            width_m = round(random.uniform(4.0, 8.0), 1)
-            length_m = round(random.uniform(3.0, 5.0), 1)
-            bbox = {"x": 0.38, "y": 0.30, "w": 0.28, "h": 0.30}
-
-        size_m2 = width_m * length_m
+        width_m  = scenario["width_m"]
+        length_m = scenario["length_m"]
+        size_m2  = width_m * length_m
         size_str = f"{width_m:.1f}m × {length_m:.1f}m"
+        bbox     = scenario["bbox"]
 
-        # Calculate Risk and Explainability
+        confidence      = scenario["confidence"]
+        ood_score       = scenario["ood_score"]
+        known_similarity = scenario["known_similarity"]
+        backscatter_db  = scenario["backscatter_intensity_db"]
+        entropy         = scenario["entropy_score"]
+        shadow_len      = scenario["acoustic_shadow_len_m"]
+
+        # ------------------------------------------------------------------
+        # Step 3: Feed fixed values into the unchanged risk engine.
+        # ------------------------------------------------------------------
         risk_data = self.calculate_risk_score(
-            object_type=target_class,
+            object_type=scenario_key,
             size_m2=size_m2,
             depth_m=depth_m,
             is_unknown=is_unknown,
             sensitivity=sensitivity
         )
 
+        # ------------------------------------------------------------------
+        # Step 4: Build the detection result dict.
+        # Structure is identical to the original — API contract unchanged.
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        # ------------------------------------------------------------------
         detection_result = {
-            "detection_code": f"DET-{random.randint(100, 999)}",
-            "object_type": target_class,
+            "object_type": scenario_key,
             "confidence": confidence,
             "risk_level": risk_data["risk_level"],
             "risk_score": risk_data["risk_score"],
@@ -234,10 +489,10 @@ class SonarAIEngine:
             "bbox_y": bbox["y"],
             "bbox_width": bbox["w"],
             "bbox_height": bbox["h"],
-            "acoustic_shadow_len_m": round(length_m * 1.45, 1),
-            "backscatter_intensity_db": round(random.uniform(-24.0, -12.0), 1),
-            "entropy_score": round(random.uniform(0.68, 0.89), 2),
-            "is_anomaly": is_unknown,
+            "acoustic_shadow_len_m": shadow_len,
+            "backscatter_intensity_db": backscatter_db,
+            "entropy_score": entropy,
+            "is_anomaly": scenario["is_anomaly"],
             "ood_score": ood_score,
             "known_similarity": known_similarity,
             "why_risk": risk_data["why_risk"],
@@ -248,11 +503,18 @@ class SonarAIEngine:
                 "transducer_freq_khz": image_metadata.get("frequency_khz", 455),
                 "altitude_m": image_metadata.get("altitude_m", 12.5),
                 "slant_range_m": image_metadata.get("slant_range_m", 75.0),
-                "acoustic_profile": OBJECT_PROFILES.get(target_class, {}).get("acoustic_signature", "Standard side-scan backscatter.")
+                "acoustic_profile": OBJECT_PROFILES.get(scenario_key, {}).get(
+                    "acoustic_signature", "Standard side-scan backscatter."
+                ),
+                "prototype_note": (
+                    "Prototype simulation data — intended to be replaced by a "
+                    "trained sonar detection model in production."
+                )
             }
         }
 
         return [detection_result]
+
 
 # Singleton instance
 ai_engine = SonarAIEngine()

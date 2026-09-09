@@ -1,7 +1,7 @@
 import os
 import shutil
 import uuid
-import random
+import hashlib
 from typing import List, Optional
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
@@ -73,7 +73,48 @@ async def upload_sonar_image(
         shutil.copyfileobj(file.file, buffer)
 
     file_size_kb = round(os.path.getsize(dest_path) / 1024.0, 1)
-    scan_code = f"SON-UP-{random.randint(100, 999)}"
+
+    # Deterministic scan code: MD5 of the original filename.
+    # Same filename always produces the same scan_code — this is intentional
+    # for the prototype so scenario resolution is repeatable.
+    # Prototype simulation data — intended to be replaced by a trained sonar
+    # detection model in production.
+    _name_hash = hashlib.md5(file.filename.encode()).hexdigest()[:8].upper()
+    scan_code = f"SON-UP-{_name_hash}"
+
+    # --- Duplicate upload guard -------------------------------------------
+    # If a scan with this deterministic scan_code already exists, return the
+    # existing record rather than crashing on a UNIQUE constraint error.
+    # No timestamps or random values are added — deterministic behavior is
+    # preserved. Prototype simulation data — intended to be replaced by a
+    # trained sonar detection model in production.
+    existing_scan = db.query(models.SonarScan).filter(
+        models.SonarScan.scan_code == scan_code
+    ).first()
+    if existing_scan:
+        # Clean up the newly written file — we don't need a second copy.
+        try:
+            os.remove(dest_path)
+        except OSError:
+            pass
+        return {
+            "id": existing_scan.id,
+            "scan_code": existing_scan.scan_code,
+            "file_name": existing_scan.file_name,
+            "file_path": existing_scan.file_path,
+            "original_name": existing_scan.original_name,
+            "file_size_kb": existing_scan.file_size_kb,
+            "frequency_khz": existing_scan.frequency_khz,
+            "altitude_m": existing_scan.altitude_m,
+            "slant_range_m": existing_scan.slant_range_m,
+            "latitude": existing_scan.latitude,
+            "longitude": existing_scan.longitude,
+            "depth_m": existing_scan.depth_m,
+            "survey_area": existing_scan.survey_area,
+            "duplicate": True,
+            "message": "Duplicate upload detected. Returning existing scan record."
+        }
+    # -----------------------------------------------------------------------
 
     new_scan = models.SonarScan(
         scan_code=scan_code,
@@ -119,13 +160,19 @@ def run_ai_analysis(payload: AnalyzeRequest, db: Session = Depends(get_db)):
     if not scan:
         scan = db.query(models.SonarScan).first()
 
+    # Pass original_name and scan_code so the AI engine can resolve the
+    # correct prototype scenario via filename-keyword matching.
+    # Prototype simulation data — intended to be replaced by a trained sonar
+    # detection model in production.
     metadata = {
         "frequency_khz": scan.frequency_khz if scan else 455,
         "altitude_m": scan.altitude_m if scan else 12.5,
         "slant_range_m": scan.slant_range_m if scan else 75.0,
         "latitude": scan.latitude if scan else 11.0168,
         "longitude": scan.longitude if scan else 76.9558,
-        "depth_m": scan.depth_m if scan else 42.0
+        "depth_m": scan.depth_m if scan else 42.0,
+        "original_filename": scan.original_name if scan else "",
+        "scan_code": scan.scan_code if scan else ""
     }
 
     detections = ai_engine.analyze_sonar_image(
@@ -139,7 +186,16 @@ def run_ai_analysis(payload: AnalyzeRequest, db: Session = Depends(get_db)):
 
     saved_detections = []
     for d in detections:
-        det_code = f"DET-{random.randint(100, 999)}"
+        # Detection code: scan-hash prefix + sequential DB count so each
+        # analysis run of the same scan gets a unique code without random values.
+        # Format: DET-{SCANHASH}-{NNNN}  e.g. DET-388C0-0007
+        # Prototype simulation data — intended to be replaced by a trained
+        # sonar detection model in production.
+        _scan_hash = hashlib.md5(
+            (scan.scan_code if scan else "SON-000").encode()
+        ).hexdigest()[:5].upper()
+        _next_id = db.query(models.Detection).count() + 1
+        det_code = f"DET-{_scan_hash}-{_next_id:04d}"
         det_record = models.Detection(
             detection_code=det_code,
             scan_id=scan.id if scan else None,

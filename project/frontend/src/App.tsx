@@ -158,6 +158,8 @@ export function App() {
 
         {activeTab === 'map' && (
           <AnomalyMapPage
+            currentDetection={currentDetection}
+            allDetections={allDetections}
             onSelectDetection={handleSelectDetection}
             setActiveTab={setActiveTab}
           />
@@ -178,6 +180,8 @@ export function App() {
 
         {activeTab === 'reports' && (
           <ReportGenerationPage
+            currentDetection={currentDetection}
+            allDetections={allDetections}
             setActiveTab={setActiveTab}
           />
         )}

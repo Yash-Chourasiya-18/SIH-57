@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Crosshair, 
   ShieldAlert, 
@@ -14,9 +14,14 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
-  Info
+  Info,
+  UserCheck,
+  XCircle,
+  HelpCircle,
+  Clock
 } from 'lucide-react';
 import { SonarCanvas } from '../components/SonarCanvas';
+import { AcousticEvidencePanel } from '../components/AcousticEvidencePanel';
 import { Detection } from '../types';
 
 interface DetectionResultsPageProps {
@@ -65,6 +70,73 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
 
   const activeDet = currentDetection || defaultDet;
   const detectionsList = allDetections.length > 0 ? allDetections : [activeDet];
+
+  // ─── Task #5: Human Verification State & Persistence ──────────────────────
+  const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
+  const [verificationNote, setVerificationNote] = useState<string>('');
+  const [savedFeedback, setSavedFeedback] = useState<boolean>(false);
+
+  // Load verification state for the active detection from localStorage
+  useEffect(() => {
+    if (!activeDet) return;
+    const storageKey = `marineeye_verification_${activeDet.detection_code || activeDet.id}`;
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        setVerificationStatus(parsed.status || null);
+        setVerificationNote(parsed.note || '');
+      } else {
+        setVerificationStatus(null);
+        setVerificationNote('');
+      }
+    } catch {
+      setVerificationStatus(null);
+      setVerificationNote('');
+    }
+    setSavedFeedback(false);
+  }, [activeDet?.detection_code, activeDet?.id]);
+
+  // Handle status update and save to localStorage (per-detection isolation)
+  const handleSelectStatus = (newStatus: string) => {
+    if (!activeDet) return;
+    const storageKey = `marineeye_verification_${activeDet.detection_code || activeDet.id}`;
+    const updatedData = {
+      status: newStatus,
+      note: verificationNote,
+      detection_code: activeDet.detection_code,
+      updated_at: new Date().toISOString()
+    };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updatedData));
+    } catch (err) {
+      console.warn('Failed to save verification to localStorage', err);
+    }
+    setVerificationStatus(newStatus);
+    setSavedFeedback(true);
+    setTimeout(() => setSavedFeedback(false), 2200);
+  };
+
+  // Handle note change and persist
+  const handleNoteChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const text = e.target.value;
+    setVerificationNote(text);
+    if (!activeDet) return;
+    const storageKey = `marineeye_verification_${activeDet.detection_code || activeDet.id}`;
+    const updatedData = {
+      status: verificationStatus,
+      note: text,
+      detection_code: activeDet.detection_code,
+      updated_at: new Date().toISOString()
+    };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(updatedData));
+    } catch (err) {
+      console.warn('Failed to save note to localStorage', err);
+    }
+    setSavedFeedback(true);
+    setTimeout(() => setSavedFeedback(false), 2200);
+  };
 
   const getRiskBadge = (risk: string) => {
     switch (risk) {
@@ -155,7 +227,7 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
             </div>
           )}
 
-          {/* Acoustic Shadow Analysis Box */}
+
           <div className="glass-panel p-5 rounded-2xl border border-cyan-500/20 space-y-2 text-xs">
             <div className="flex items-center gap-2 text-cyan-400 font-mono font-bold">
               <Ruler className="w-4 h-4" />
@@ -232,6 +304,25 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
               </span>
             </div>
 
+            {/* Human Verification Status Indicator in Dossier */}
+            <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs font-mono">
+              <div className="flex items-center gap-2 text-slate-300">
+                <UserCheck className="w-4 h-4 text-cyan-400" />
+                <span>HUMAN AUDIT:</span>
+              </div>
+              {verificationStatus ? (
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                  verificationStatus === 'CONFIRMED' ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' :
+                  verificationStatus === 'REJECTED / FALSE POSITIVE' ? 'bg-rose-950 text-rose-300 border border-rose-500/40' :
+                  'bg-amber-950 text-amber-300 border border-amber-500/40'
+                }`}>
+                  {verificationStatus}
+                </span>
+              ) : (
+                <span className="text-slate-500 text-[11px]">Pending Review</span>
+              )}
+            </div>
+
             {/* Recommendation & Status */}
             <div className="space-y-2">
               <span className="block text-[11px] font-mono text-slate-400 uppercase tracking-wider">
@@ -277,6 +368,153 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
         </div>
 
       </div>
+
+      {/* ── Acoustic Evidence Panel ─────────────────────────────────────────
+          Full-width section below the SonarCanvas + dossier grid.
+          All values sourced from the API response — no frontend computation.
+          Prototype simulation data — intended to be replaced by a trained
+          sonar detection model in production.
+      ───────────────────────────────────────────────────────────────────── */}
+      {activeDet && <AcousticEvidencePanel detection={activeDet} />}
+
+      {/* ── Human-in-the-Loop Verification Workflow ─────────────────────────
+          Task #5: Operator audit protocol.
+          Allows confirming, rejecting, or marking for review with optional notes.
+          Persisted per-detection in localStorage without mutating original telemetry.
+      ───────────────────────────────────────────────────────────────────── */}
+      {activeDet && (
+        <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 space-y-5 bg-gradient-to-b from-ocean-950/90 to-slate-950/95 shadow-2xl">
+          
+          {/* Header & Status Indicator */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-cyan-500/20">
+            <div className="flex items-center gap-2.5">
+              <UserCheck className="w-5 h-5 text-cyan-400" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                    Human-in-the-Loop Verification
+                  </h2>
+                  <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+                    OPERATOR AUDIT PROTOCOL
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                  AUDITING TARGET: <span className="text-cyan-300 font-bold">{activeDet.detection_code}</span> ({activeDet.object_type})
+                </div>
+              </div>
+            </div>
+
+            {/* Current Active Status Badge & Feedback */}
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              {savedFeedback && (
+                <span className="text-[11px] font-mono text-cyan-400 flex items-center gap-1 animate-pulse">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Verification saved
+                </span>
+              )}
+              {verificationStatus ? (
+                verificationStatus === 'CONFIRMED' ? (
+                  <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/50 flex items-center gap-1.5 shadow-sm shadow-emerald-950">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                    CONFIRMED
+                  </span>
+                ) : verificationStatus === 'REJECTED / FALSE POSITIVE' ? (
+                  <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-500/50 flex items-center gap-1.5 shadow-sm shadow-rose-950">
+                    <XCircle className="w-3.5 h-3.5 text-rose-400" />
+                    REJECTED / FALSE POSITIVE
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-amber-950 text-amber-300 border border-amber-500/50 flex items-center gap-1.5 shadow-sm shadow-amber-950">
+                    <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
+                    UNKNOWN / NEEDS REVIEW
+                  </span>
+                )
+              ) : (
+                <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-slate-900 text-slate-400 border border-slate-800 flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-slate-500" />
+                  PENDING OPERATOR AUDIT
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Three Mutually Exclusive Operator Actions */}
+          <div className="space-y-2">
+            <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider flex items-center justify-between">
+              <span>Select Human Operator Decision (1 active at a time):</span>
+              <span className="text-slate-500">Target: {activeDet.detection_code}</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Action 1: Confirm Detection */}
+              <button
+                onClick={() => handleSelectStatus('CONFIRMED')}
+                className={`p-3 rounded-2xl border text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 ${
+                  verificationStatus === 'CONFIRMED'
+                    ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/50'
+                    : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-300 hover:bg-slate-800/80'
+                }`}
+              >
+                <CheckCircle2 className={`w-4 h-4 ${verificationStatus === 'CONFIRMED' ? 'text-emerald-400' : 'text-slate-400'}`} />
+                <span>Confirm Detection</span>
+              </button>
+
+              {/* Action 2: Reject / False Positive */}
+              <button
+                onClick={() => handleSelectStatus('REJECTED / FALSE POSITIVE')}
+                className={`p-3 rounded-2xl border text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 ${
+                  verificationStatus === 'REJECTED / FALSE POSITIVE'
+                    ? 'bg-rose-500/25 border-rose-400 text-rose-200 shadow-lg shadow-rose-500/20 ring-1 ring-rose-400/50'
+                    : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-rose-500/40 hover:text-rose-300 hover:bg-slate-800/80'
+                }`}
+              >
+                <XCircle className={`w-4 h-4 ${verificationStatus === 'REJECTED / FALSE POSITIVE' ? 'text-rose-400' : 'text-slate-400'}`} />
+                <span>Reject / False Positive</span>
+              </button>
+
+              {/* Action 3: Mark as Unknown / Needs Review */}
+              <button
+                onClick={() => handleSelectStatus('UNKNOWN / NEEDS REVIEW')}
+                className={`p-3 rounded-2xl border text-xs font-mono font-bold transition-all flex items-center justify-center gap-2 ${
+                  verificationStatus === 'UNKNOWN / NEEDS REVIEW'
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-200 shadow-lg shadow-amber-500/20 ring-1 ring-amber-400/50'
+                    : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-amber-500/40 hover:text-amber-300 hover:bg-slate-800/80'
+                }`}
+              >
+                <HelpCircle className={`w-4 h-4 ${verificationStatus === 'UNKNOWN / NEEDS REVIEW' ? 'text-amber-400' : 'text-slate-400'}`} />
+                <span>Mark as Unknown / Needs Review</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Verification Note Field */}
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+              <label className="uppercase tracking-wider">
+                Verification Note (Optional Observation)
+              </label>
+              <span className="text-[10px] text-slate-500">Auto-saved per target</span>
+            </div>
+            <textarea
+              value={verificationNote}
+              onChange={handleNoteChange}
+              placeholder="Add operator observation..."
+              rows={2}
+              className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700 text-xs text-slate-200 placeholder-slate-500 font-mono focus:outline-none focus:border-cyan-400 transition-all resize-none shadow-inner"
+            />
+            <div className="text-[10px] text-slate-500 font-mono flex items-center gap-1">
+              <span className="text-cyan-400/70 font-semibold">Examples:</span>
+              <span>Strong linear acoustic signature. • Likely natural seabed object. • Insufficient evidence; requires ROV inspection.</span>
+            </div>
+          </div>
+
+          {/* Separation of Concerns Note */}
+          <div className="text-[10px] font-mono text-slate-500 bg-slate-900/40 px-3.5 py-2 rounded-xl border border-slate-800/60 leading-relaxed">
+            <span className="text-cyan-400/70 font-bold">Data Integrity Notice:</span> Human verification is logged as operator audit metadata. System telemetry values (object classification <strong className="text-slate-400">{activeDet.object_type}</strong>, confidence <strong className="text-slate-400">{Math.round(activeDet.confidence * 100)}%</strong>, bathymetry fix, acoustic metrics, risk scores) remain strictly unmodified.
+          </div>
+
+        </div>
+      )}
 
     </div>
   );

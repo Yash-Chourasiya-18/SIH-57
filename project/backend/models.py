@@ -28,8 +28,8 @@ class SonarScan(Base):
     frequency_khz = Column(Integer, default=455)  # 100, 455, 900 kHz
     altitude_m = Column(Float, default=12.5)      # Towfish altitude above seabed
     slant_range_m = Column(Float, default=75.0)   # Side-scan lateral range
-    latitude = Column(Float, default=11.0168)
-    longitude = Column(Float, default=76.9558)
+    latitude = Column(Float, default=9.8500)
+    longitude = Column(Float, default=75.5000)
     depth_m = Column(Float, default=42.0)
     survey_area = Column(String, default="Arabian Sea - Sector 7")
     status = Column(String, default="COMPLETED") # PROCESSING, COMPLETED, FAILED
@@ -51,8 +51,8 @@ class Detection(Base):
     
     estimated_size = Column(String, default="4.2m x 1.8m")
     estimated_depth = Column(Float, default=42.0)
-    latitude = Column(Float, default=11.0168)
-    longitude = Column(Float, default=76.9558)
+    latitude = Column(Float, default=9.8500)
+    longitude = Column(Float, default=75.5000)
     
     # Normalized Bounding Box Coordinates (0.0 to 1.0)
     bbox_x = Column(Float, default=0.35)

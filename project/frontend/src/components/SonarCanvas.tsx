@@ -306,12 +306,24 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
             <Crosshair className="w-3 h-3 text-cyan-400 animate-pulse" />
             <span>REL POS: X: {mousePos.x}% • Y: {mousePos.y}%</span>
             <span>|</span>
-            <span>BACKSCATTER: -18.4 dB</span>
+            <span>BACKSCATTER: {selectedDetection?.backscatter_intensity_db != null
+              ? `${selectedDetection.backscatter_intensity_db.toFixed(1)} dB`
+              : '— dB'}</span>
           </div>
         )}
 
         {/* Live Sonar Sweep Line */}
         <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-40 pointer-events-none animate-waterfall-scan" />
+
+        {/* Prototype indicator badge — visible whenever detections are shown.
+            Prototype simulation data — intended to be replaced by a trained
+            sonar detection model in production. */}
+        {showOverlay && detections.length > 0 && (
+          <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2 py-1 rounded bg-ocean-950/85 backdrop-blur font-mono text-[9px] text-amber-400 border border-amber-500/30 pointer-events-none">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 opacity-70" />
+            PROTOTYPE · SCENARIO-BASED DETECTION
+          </div>
+        )}
 
       </div>
 
