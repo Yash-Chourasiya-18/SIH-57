@@ -1,0 +1,85 @@
+{
+  "step": "24C",
+  "task": "MarineEye Hybrid Full-Swath + Tiled Detection",
+  "hardware": "NVIDIA GeForce RTX 4050 Laptop GPU (6GB VRAM, CUDA 12.4, PyTorch 2.6.0+cu124)",
+  "models_used": {
+    "full_swath_model": {
+      "path": "project/training/runs/marineeye_yolov8n_acoustic/weights/best.pt",
+      "architecture": "yolov8n",
+      "parameters": 3011043,
+      "input_resolution": "1024x1024 (full swath resized)"
+    },
+    "tiled_model": {
+      "path": "project/training/runs/step24b_yolov8s_tiled/weights/best.pt",
+      "architecture": "yolov8s",
+      "parameters": 11135987,
+      "input_resolution": "1024x1024 native tiles (stride 824, 200px overlap)"
+    }
+  },
+  "selected_hybrid_strategy": {
+    "name": "Strategy_C7_SizeAware_F0.05_T0.15",
+    "full_conf_threshold": 0.05,
+    "tile_conf_threshold": 0.15,
+    "fusion_iou_threshold": 0.35,
+    "max_tile_area_rel": 0.10,
+    "fusion_rule": "Full-swath detections at conf >= 0.05 form primary candidates. Tiled detections at conf >= 0.15 with predicted area <= 0.10 of swath are added. Overlapping detections (IoU >= 0.35) are suppressed to retain the stronger candidate."
+  },
+  "validation_performance": {
+    "strategy_a_full_swath_only": {
+      "recall": 0.6667,
+      "precision": 0.3333,
+      "f1": 0.4444,
+      "tp": 10,
+      "fp": 20,
+      "fp_bg": 0,
+      "small_recall": 0.0000,
+      "medium_recall": 0.8750,
+      "large_recall": 0.7500
+    },
+    "strategy_c7_hybrid_selected": {
+      "recall": 0.8000,
+      "precision": 0.2182,
+      "f1": 0.3429,
+      "tp": 12,
+      "fp": 43,
+      "fp_bg": 0,
+      "tiny_recall": 0.0000,
+      "small_recall": 0.3333,
+      "medium_recall": 0.8750,
+      "large_recall": 0.7500,
+      "detections_per_image": 1.90
+    }
+  },
+  "final_held_out_test_results": {
+    "total_test_images": 120,
+    "positive_images": 75,
+    "background_images": 45,
+    "total_gt_targets": 75,
+    "tp": 27,
+    "fp": 129,
+    "fp_pure_background": 30,
+    "fn": 48,
+    "clean_tn_backgrounds": 35,
+    "clean_background_percentage": 77.78,
+    "precision": 0.1731,
+    "recall": 0.3600,
+    "f1": 0.2338,
+    "target_size_breakdown": {
+      "tiny": {"total": 10, "detected": 0, "missed": 10, "recall": 0.0000},
+      "small": {"total": 18, "detected": 9, "missed": 9, "recall": 0.5000},
+      "medium": {"total": 25, "detected": 5, "missed": 20, "recall": 0.2000},
+      "large": {"total": 22, "detected": 13, "missed": 9, "recall": 0.5909}
+    }
+  },
+  "step24b_comparison": {
+    "test_recall": "0.3600 vs 0.3067 (+17.4% relative)",
+    "test_tp": "27 vs 23 (+4 true targets recovered)",
+    "small_target_test_recall": "0.5000 (9/18) vs 0.1111 (2/18) (+350% relative gain)",
+    "large_target_test_recall": "0.5909 (13/22) vs 0.6364 (14/22) (maintained)",
+    "test_fp": "129 vs 45",
+    "test_precision": "0.1731 vs 0.3382",
+    "test_f1": "0.2338 vs 0.3217"
+  },
+  "production_decision": "NOT APPROVED — FURTHER MODEL/DATA IMPROVEMENT REQUIRED",
+  "backend_status": "UNTOUCHED (Staged model only, live backend and endpoints unmodified)"
+}

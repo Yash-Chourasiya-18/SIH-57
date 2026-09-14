@@ -132,7 +132,7 @@ export const JudgeDemoTour: React.FC<JudgeDemoTourProps> = ({
   };
 
   return (
-    <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-3xl">
+    <div className="no-print fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-3xl">
       <div className="glass-panel rounded-2xl p-4 border-2 border-amber-500/50 shadow-2xl shadow-amber-500/15 bg-ocean-950/95 backdrop-blur-xl">
         
         {/* Header Bar */}

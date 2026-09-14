@@ -30,6 +30,7 @@ import {
 } from 'recharts';
 import { api } from '../services/api';
 import { SystemStatistics, Detection } from '../types';
+import { getDeterministicCoordinates } from '../utils/geolocation';
 
 interface DashboardPageProps {
   setActiveTab: (tab: string) => void;
@@ -84,7 +85,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
       
       {/* Top Banner & Command Status */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">
@@ -376,7 +377,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     {item.estimated_depth}m
                   </td>
                   <td className="px-4 py-3 text-[11px] text-slate-400">
-                    {item.latitude.toFixed(4)}° N, {item.longitude.toFixed(4)}° E
+                    {(() => {
+                      const coords = (item.latitude != null && item.longitude != null && !isNaN(Number(item.latitude)) && !isNaN(Number(item.longitude)))
+                        ? { lat: Number(item.latitude), lon: Number(item.longitude) }
+                        : getDeterministicCoordinates(item.scan_code || item.detection_code || item.image_url || String(item.id));
+                      const latVal = 'lat' in coords ? coords.lat : coords.latitude;
+                      const lonVal = 'lon' in coords ? coords.lon : coords.longitude;
+                      return `${latVal.toFixed(4)}° N, ${lonVal.toFixed(4)}° E`;
+                    })()}
                   </td>
                   <td className="px-4 py-3 text-[11px] text-slate-400">
                     {item.created_at || 'Today'}

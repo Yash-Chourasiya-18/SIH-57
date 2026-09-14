@@ -1,0 +1,8 @@
+# MarineEye — YOLO PyTorch Inference Dependencies
+# Kept separate from base production requirements (requirements.txt)
+# to avoid heavy ML runtime dependencies when running in prototype mode.
+
+ultralytics>=8.1.0
+torch>=2.0.0
+torchvision>=0.15.0
+opencv-python-headless>=4.8.0

@@ -1,0 +1,172 @@
+{
+  "step": "26",
+  "objective": "MarineEye Multi-Scale / Tiny-Target Recovery",
+  "timestamp": "2026-09-14T14:20:00Z",
+  "frozen_configuration": {
+    "selected_candidate": "Step26_MultiScale_768_Hybrid",
+    "full_swath_model": "project/training/runs/marineeye_yolov8n_acoustic/weights/best.pt",
+    "high_res_tiled_model": "project/training/runs/step26_cand_b_768/weights/best.pt",
+    "tile_size": 768,
+    "tile_overlap_stride": 576,
+    "overlap_px": 192,
+    "full_confidence": 0.05,
+    "tiled_confidence": 0.10,
+    "border_margin_pct": 0.02,
+    "border_margin_px": 15.36,
+    "predicted_area_gate_rel": 0.10,
+    "duplicate_suppression_iou": 0.30
+  },
+  "training_set_tiny_analysis": {
+    "total_train_targets": 72,
+    "tiny_count": 6,
+    "tiny_percentage": 8.33,
+    "tiny_native_min_width": 32.0,
+    "tiny_native_min_height": 41.0,
+    "tiny_downsampled_1024_min_width": 2.2,
+    "tiny_downsampled_1024_min_height": 2.3,
+    "downsampling_flaw_confirmed": true
+  },
+  "tile_design_metrics": {
+    "config_a_512": {
+      "tile_size": 512,
+      "stride": 384,
+      "total_tiles": 585,
+      "truncation_rate": 0.9368,
+      "label_validity": "VALID"
+    },
+    "config_b_768": {
+      "tile_size": 768,
+      "stride": 576,
+      "total_tiles": 600,
+      "truncation_rate": 0.7989,
+      "label_validity": "VALID"
+    },
+    "config_c_1024": {
+      "tile_size": 1024,
+      "stride": 824,
+      "total_tiles": 584,
+      "truncation_rate": 0.7921,
+      "label_validity": "VALID"
+    }
+  },
+  "model_training_outcomes": {
+    "candidate_a_512": {
+      "weights": "project/training/runs/step26_cand_a_512/weights/best.pt",
+      "imgsz": 1024,
+      "epochs_completed": 100,
+      "best_epoch": 90,
+      "val_precision": 0.2060,
+      "val_recall": 0.2220,
+      "val_map50": 0.1620,
+      "val_map50_95": 0.0585
+    },
+    "candidate_b_768": {
+      "weights": "project/training/runs/step26_cand_b_768/weights/best.pt",
+      "imgsz": 1024,
+      "epochs_completed": 58,
+      "best_epoch": 33,
+      "early_stopped": true,
+      "val_precision": 0.2910,
+      "val_recall": 0.2190,
+      "val_map50": 0.2130,
+      "val_map50_95": 0.0736
+    },
+    "candidate_c_1024": {
+      "weights": "project/training/runs/step26_cand_c_1024/weights/best.pt",
+      "imgsz": 1280,
+      "epochs_completed": 30,
+      "best_epoch": 5,
+      "early_stopped": true,
+      "vram_peak_gb": 3.47,
+      "val_precision": 0.0059,
+      "val_recall": 0.7050,
+      "val_map50": 0.1080,
+      "val_map50_95": 0.0174
+    }
+  },
+  "validation_metrics": {
+    "total_validation_images": 29,
+    "total_ground_truth": 15,
+    "tp": 9,
+    "fp": 8,
+    "fp_pure_background": 0,
+    "fn": 6,
+    "precision": 0.5294,
+    "recall": 0.6000,
+    "f1": 0.5625,
+    "size_breakdown": {
+      "tiny": { "total": 0, "detected": 0, "recall": "N/A" },
+      "small": { "total": 3, "detected": 0, "recall": 0.0000 },
+      "medium": { "total": 8, "detected": 6, "recall": 0.7500 },
+      "large": { "total": 4, "detected": 3, "recall": 0.7500 }
+    }
+  },
+  "test_metrics": {
+    "total_test_images": 120,
+    "total_ground_truth": 75,
+    "background_images_total": 45,
+    "tp": 21,
+    "fp": 30,
+    "fp_pure_background": 7,
+    "fn": 54,
+    "clean_tn_backgrounds": 40,
+    "clean_background_percentage": 88.89,
+    "precision": 0.4118,
+    "recall": 0.2800,
+    "f1": 0.3333,
+    "total_detections": 51,
+    "detections_per_image": 0.425,
+    "suppressed_border_artifacts": 74,
+    "suppressed_duplicates": 0,
+    "target_size_breakdown": {
+      "tiny": { "total": 10, "detected": 0, "missed": 10, "recall": 0.0000 },
+      "small": { "total": 18, "detected": 2, "missed": 16, "recall": 0.1111 },
+      "medium": { "total": 25, "detected": 5, "missed": 20, "recall": 0.2000 },
+      "large": { "total": 22, "detected": 14, "missed": 8, "recall": 0.6364 }
+    }
+  },
+  "historical_milestone_progression": {
+    "step24b_full_swath_baseline": {
+      "recall": 0.3067,
+      "precision": 0.3382,
+      "f1": 0.3217,
+      "fp": 45,
+      "tiny_recall": 0.0000,
+      "small_recall": 0.1111,
+      "large_recall": 0.6364,
+      "clean_bg_pct": 82.22
+    },
+    "step24c_unfiltered_hybrid": {
+      "recall": 0.3600,
+      "precision": 0.1731,
+      "f1": 0.2338,
+      "fp": 129,
+      "tiny_recall": 0.0000,
+      "small_recall": 0.5000,
+      "large_recall": 0.5909,
+      "clean_bg_pct": 68.89
+    },
+    "step25_optimized_hybrid": {
+      "recall": 0.3333,
+      "precision": 0.2137,
+      "f1": 0.2604,
+      "fp": 92,
+      "tiny_recall": 0.0000,
+      "small_recall": 0.3333,
+      "large_recall": 0.6364,
+      "clean_bg_pct": 77.78
+    },
+    "step26_multiscale_768_hybrid": {
+      "recall": 0.2800,
+      "precision": 0.4118,
+      "f1": 0.3333,
+      "fp": 30,
+      "tiny_recall": 0.0000,
+      "small_recall": 0.1111,
+      "large_recall": 0.6364,
+      "clean_bg_pct": 88.89
+    }
+  },
+  "production_decision": "NOT APPROVED — FURTHER MODEL/DATA IMPROVEMENT REQUIRED",
+  "decision_rationale": "While Step 26 achieved the highest precision (41.18%), highest overall F1 score (33.33%), and lowest false positive count (30 false alarms, down 67.4% from Step 25 and down 76.7% from Step 24C), the detector continues to suffer from missed targets (FN=54/75, 72% missed) and 0% tiny-target recall on unseen sonar survey sites. Production criteria in marine navigation and salvage require both robust recall and precision; hence further data acquisition and pre-processing are required."
+}

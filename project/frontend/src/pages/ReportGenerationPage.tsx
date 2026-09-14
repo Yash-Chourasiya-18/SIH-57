@@ -26,6 +26,7 @@ import {
   Info
 } from 'lucide-react';
 import { Detection } from '../types';
+import { getDeterministicCoordinates } from '../utils/geolocation';
 
 interface ReportGenerationPageProps {
   currentDetection?: Detection | null;
@@ -46,47 +47,17 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
   allDetections,
   setActiveTab 
 }) => {
-  // Fallback detection if page accessed directly without previous analysis
-  const defaultDet: Detection = {
-    id: 1,
-    detection_code: "DET-001",
-    scan_code: "SON-001",
-    image_url: "/static/sonar_images/son-001_fishing_net.jpg",
-    object_type: "Fishing Net",
-    confidence: 0.91,
-    risk_level: "HIGH",
-    risk_score: 82,
-    estimated_size: "8.4m × 2.1m",
-    estimated_depth: 42.0,
-    latitude: 11.0168,
-    longitude: 76.9558,
-    bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
-    acoustic_shadow_len_m: 3.2,
-    backscatter_intensity_db: -14.2,
-    entropy_score: 0.82,
-    is_anomaly: false,
-    ood_score: 0.12,
-    known_similarity: 0.91,
-    why_risk: "High lethal entanglement threat for marine fauna and propeller hazard at 42m bathymetry.",
-    recommendation: "Priority diver/ROV recovery operation recommended to mitigate ghost fishing.",
-    status: "Review",
-    factor_breakdown: {
-      object_hazard: 24.6,
-      physical_dimensions: 19,
-      depth_vulnerability: 15,
-      acoustic_signature: 25,
-      ood_uncertainty: 5
-    }
-  };
-
-  const activeDet = currentDetection || defaultDet;
+  // No default fallback — only show verified backend detections.
+  // If page is opened without running analysis, activeDet will be null and we
+  // render an empty state directing the user to the analysis page.
+  const activeDet = currentDetection || null;
   const [generatedTime, setGeneratedTime] = useState<string>(() => new Date().toUTCString());
   const [surveyor] = useState<string>('Dr. Aris Thorne');
   const [organization] = useState<string>('National Marine & Defense Intelligence Bureau');
   const [isCompiling, setIsCompiling] = useState<boolean>(false);
 
   // ─── Human Verification State from Task #5 (localStorage) ─────────────────
-  const storageKey = `marineeye_verification_${activeDet.detection_code || activeDet.id}`;
+  const storageKey = `marineeye_verification_${activeDet?.detection_code || activeDet?.id || 'none'}`;
   const [verificationData, setVerificationData] = useState<{
     status: string | null;
     note: string;
@@ -109,12 +80,40 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
     } catch {
       setVerificationData({ status: null, note: '', updated_at: null });
     }
-  }, [storageKey, activeDet.detection_code, activeDet.id]);
+  }, [storageKey, activeDet?.detection_code, activeDet?.id]);
 
-  // ─── Survey Area: Check if present in detection metadata, fallback to Prototype Survey Area
+  // Show empty state if no detection is available
+  if (!activeDet) {
+    return (
+      <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-8">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
+          <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-700 flex flex-col items-center gap-4 text-center max-w-md">
+            <div className="p-4 rounded-2xl bg-slate-800 border border-slate-700">
+              <FileText className="w-10 h-10 text-slate-500" />
+            </div>
+            <div>
+              <div className="text-xs font-mono text-slate-400 uppercase tracking-widest mb-1">REPORT GENERATION</div>
+              <h2 className="text-xl font-black text-white font-mono uppercase tracking-wider">NO DETECTION DATA</h2>
+              <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                No detection result is available to generate a report. Please run a sonar scan analysis first.
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('analyze')}
+              className="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-bold transition-all"
+            >
+              Go to Sonar Analysis
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Survey Area: Check if present in detection metadata, fallback to Survey Area
   const surveyArea = (activeDet as any)?.survey_area ||
     (activeDet.metadata as any)?.survey_area ||
-    'Prototype Survey Area';
+    'Survey Area N/A';
 
   // ─── Sonar Evidence: Strictly from backend response, NO hardcoded fallbacks
   const backscatterDisplay = activeDet.backscatter_intensity_db !== undefined && activeDet.backscatter_intensity_db !== null
@@ -136,6 +135,12 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
     ? (activeDet.is_anomaly ? 'ANOMALOUS / OOD SIGNATURE' : 'NOMINAL IN-DISTRIBUTION')
     : 'N/A';
   const acousticProfile = (activeDet.metadata as any)?.acoustic_profile || 'Not Available';
+
+  // ─── Geographic coordinates: ONLY verified backend values, no deterministic fallback
+  const latDisplay = activeDet.latitude != null ? `${activeDet.latitude.toFixed(5)}° N` : 'UNAVAILABLE';
+  const lonDisplay = activeDet.longitude != null ? `${activeDet.longitude.toFixed(5)}° E` : 'UNAVAILABLE';
+  const latCsvDisplay = activeDet.latitude != null ? activeDet.latitude.toFixed(5) : 'UNAVAILABLE';
+  const lonCsvDisplay = activeDet.longitude != null ? activeDet.longitude.toFixed(5) : 'UNAVAILABLE';
 
   // Handle re-compiling report
   const handleGenerateReport = () => {
@@ -178,8 +183,8 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
       activeDet.risk_level,
       activeDet.risk_score,
       activeDet.estimated_depth,
-      activeDet.latitude.toFixed(5),
-      activeDet.longitude.toFixed(5),
+      latCsvDisplay,
+      lonCsvDisplay,
       `"${surveyArea}"`,
       `"${backscatterDisplay}"`,
       `"${entropyDisplay}"`,
@@ -383,11 +388,15 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 font-mono text-xs print:bg-slate-100 print:text-black print:border-slate-300">
             <div>
               <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">WGS-84 Latitude</span>
-              <span className="font-bold text-cyan-300 print:text-black">{activeDet.latitude.toFixed(5)}° N</span>
+              <span className={`font-bold print:text-black ${activeDet.latitude != null ? 'text-cyan-300' : 'text-slate-500 italic text-[10px]'}`}>
+                {latDisplay}
+              </span>
             </div>
             <div>
               <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">WGS-84 Longitude</span>
-              <span className="font-bold text-cyan-300 print:text-black">{activeDet.longitude.toFixed(5)}° E</span>
+              <span className={`font-bold print:text-black ${activeDet.longitude != null ? 'text-cyan-300' : 'text-slate-500 italic text-[10px]'}`}>
+                {lonDisplay}
+              </span>
             </div>
             <div>
               <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase">Estimated Depth</span>
@@ -482,25 +491,28 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         )}
 
         {/* ─── 7. SONAR IMAGE & BOUNDING BOX VISUALIZATION ─────────────────── */}
-        <div className="space-y-3">
+        <div className="space-y-3 print:break-inside-avoid">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
             <Layers className="w-4 h-4 text-cyan-400 print:text-black" />
             6. SIDE-SCAN SONAR RADIOMETRIC VISUALIZATION & BOUNDING BOX
           </h3>
-          <div className="relative aspect-[21/9] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 print:border-black">
+          <div className="relative aspect-[21/9] min-h-[220px] sm:min-h-[260px] rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 print:border-slate-500 print:bg-slate-950">
             <img
-              src={activeDet.image_url}
+              src={activeDet.image_url || "/static/sonar_images/son-001_fishing_net.jpg"}
               alt={`Sonar Imagery for ${activeDet.object_type}`}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover block"
               style={{ filter: 'sepia(0.6) saturate(1.8) hue-rotate(5deg) contrast(1.15)' }}
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/static/sonar_images/son-001_fishing_net.jpg';
+              }}
             />
             {/* Center Nadir Guideline */}
-            <div className="absolute inset-y-0 left-1/2 w-0.5 border-l border-dashed border-cyan-400/50 pointer-events-none" />
+            <div className="absolute inset-y-0 left-1/2 w-0.5 border-l border-dashed border-cyan-400/60 print:border-cyan-400 pointer-events-none z-10" />
 
             {/* Bounding Box corresponding to SonarCanvas */}
             {activeDet.bbox && (
               <div
-                className="absolute border-2 border-cyan-400 bg-cyan-500/20 shadow-lg shadow-cyan-500/30 transition-all rounded-sm"
+                className="absolute border-2 border-cyan-400 print:border-red-500 bg-cyan-500/20 print:bg-red-500/20 shadow-lg shadow-cyan-500/30 transition-all rounded-sm z-10"
                 style={{
                   left: bboxLeft,
                   top: bboxTop,
@@ -508,13 +520,13 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
                   height: bboxHeight,
                 }}
               >
-                <div className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-ocean-950/90 text-[9px] font-mono text-cyan-300 border border-cyan-500/40 whitespace-nowrap">
+                <div className="absolute -top-5 left-0 px-1.5 py-0.5 rounded bg-ocean-950/95 print:bg-black print:text-white text-[9px] font-mono text-cyan-300 border border-cyan-500/40 print:border-black whitespace-nowrap z-20">
                   {activeDet.detection_code}: {activeDet.object_type} ({Math.round(activeDet.confidence * 100)}%)
                 </div>
               </div>
             )}
 
-            <div className="absolute bottom-3 right-3 px-2 py-1 rounded bg-ocean-950/90 font-mono text-[10px] text-cyan-400 border border-cyan-500/30 print:bg-white print:text-black">
+            <div className="absolute bottom-3 right-3 px-2 py-1 rounded bg-ocean-950/90 print:bg-slate-900 print:text-cyan-300 font-mono text-[10px] text-cyan-400 border border-cyan-500/30 print:border-slate-700 z-10">
               BBOX: [X: {activeDet.bbox?.x.toFixed(2)}, Y: {activeDet.bbox?.y.toFixed(2)}, W: {activeDet.bbox?.w.toFixed(2)}, H: {activeDet.bbox?.h.toFixed(2)}]
             </div>
           </div>

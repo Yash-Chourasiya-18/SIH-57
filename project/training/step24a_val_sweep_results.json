@@ -1,0 +1,390 @@
+{
+  "Step23_YOLOv8n_Acoustic": {
+    "weights": "D:\\DOWNLOADS\\aquaLens-main\\aquaLens-main\\project\\training\\runs\\marineeye_yolov8n_acoustic\\weights\\best.pt",
+    "mAP50": 0.1062,
+    "mAP50_95": 0.0393,
+    "raw_val_p": 0.2556,
+    "raw_val_r": 0.0667,
+    "sweep": [
+      {
+        "conf": 0.05,
+        "tp": 10,
+        "fp": 20,
+        "fp_bg": 0,
+        "fn": 5,
+        "detections": 30,
+        "precision": 0.3333,
+        "recall": 0.6667,
+        "f1": 0.4444
+      },
+      {
+        "conf": 0.1,
+        "tp": 7,
+        "fp": 6,
+        "fp_bg": 0,
+        "fn": 8,
+        "detections": 13,
+        "precision": 0.5385,
+        "recall": 0.4667,
+        "f1": 0.5
+      },
+      {
+        "conf": 0.15,
+        "tp": 4,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 11,
+        "detections": 4,
+        "precision": 1.0,
+        "recall": 0.2667,
+        "f1": 0.4211
+      },
+      {
+        "conf": 0.2,
+        "tp": 2,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 13,
+        "detections": 2,
+        "precision": 1.0,
+        "recall": 0.1333,
+        "f1": 0.2353
+      },
+      {
+        "conf": 0.25,
+        "tp": 2,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 13,
+        "detections": 2,
+        "precision": 1.0,
+        "recall": 0.1333,
+        "f1": 0.2353
+      },
+      {
+        "conf": 0.3,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.4,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    ]
+  },
+  "ExpA_YOLOv8s_Acoustic": {
+    "weights": "D:\\DOWNLOADS\\aquaLens-main\\aquaLens-main\\project\\training\\runs\\step24a_yolov8s_acoustic\\weights\\best.pt",
+    "mAP50": 0.119,
+    "mAP50_95": 0.0268,
+    "raw_val_p": 0.0811,
+    "raw_val_r": 0.1333,
+    "sweep": [
+      {
+        "conf": 0.05,
+        "tp": 9,
+        "fp": 33,
+        "fp_bg": 0,
+        "fn": 6,
+        "detections": 42,
+        "precision": 0.2143,
+        "recall": 0.6,
+        "f1": 0.3158
+      },
+      {
+        "conf": 0.1,
+        "tp": 2,
+        "fp": 2,
+        "fp_bg": 0,
+        "fn": 13,
+        "detections": 4,
+        "precision": 0.5,
+        "recall": 0.1333,
+        "f1": 0.2105
+      },
+      {
+        "conf": 0.15,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.2,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.25,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.3,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.4,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    ]
+  },
+  "ExpB_YOLOv8n_Longer": {
+    "weights": "D:\\DOWNLOADS\\aquaLens-main\\aquaLens-main\\project\\training\\runs\\step24a_yolov8n_longer\\weights\\best.pt",
+    "mAP50": 0.0586,
+    "mAP50_95": 0.028,
+    "raw_val_p": 0.0013,
+    "raw_val_r": 0.7333,
+    "sweep": [
+      {
+        "conf": 0.05,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.1,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.15,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.2,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.25,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.3,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.4,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      {
+        "conf": 0.5,
+        "tp": 0,
+        "fp": 0,
+        "fp_bg": 0,
+        "fn": 15,
+        "detections": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    ]
+  },
+  "ExpC_YOLOv8s_Conservative": {
+    "weights": "D:\\DOWNLOADS\\aquaLens-main\\aquaLens-main\\project\\training\\runs\\step24a_yolov8s_conservative\\weights\\best.pt",
+    "mAP50": 0.0977,
+    "mAP50_95": 0.0272,
+    "raw_val_p": 0.2294,
+    "raw_val_r": 0.2667,
+    "sweep": [
+      {
+        "conf": 0.05,
+        "tp": 14,
+        "fp": 5288,
+        "fp_bg": 2556,
+        "fn": 1,
+        "detections": 5302,
+        "precision": 0.0026,
+        "recall": 0.9333,
+        "f1": 0.0053
+      },
+      {
+        "conf": 0.1,
+        "tp": 14,
+        "fp": 2812,
+        "fp_bg": 1176,
+        "fn": 1,
+        "detections": 2826,
+        "precision": 0.005,
+        "recall": 0.9333,
+        "f1": 0.0099
+      },
+      {
+        "conf": 0.15,
+        "tp": 12,
+        "fp": 1621,
+        "fp_bg": 584,
+        "fn": 3,
+        "detections": 1633,
+        "precision": 0.0073,
+        "recall": 0.8,
+        "f1": 0.0146
+      },
+      {
+        "conf": 0.2,
+        "tp": 12,
+        "fp": 894,
+        "fp_bg": 285,
+        "fn": 3,
+        "detections": 906,
+        "precision": 0.0132,
+        "recall": 0.8,
+        "f1": 0.0261
+      },
+      {
+        "conf": 0.25,
+        "tp": 11,
+        "fp": 509,
+        "fp_bg": 129,
+        "fn": 4,
+        "detections": 520,
+        "precision": 0.0212,
+        "recall": 0.7333,
+        "f1": 0.0411
+      },
+      {
+        "conf": 0.3,
+        "tp": 11,
+        "fp": 311,
+        "fp_bg": 66,
+        "fn": 4,
+        "detections": 322,
+        "precision": 0.0342,
+        "recall": 0.7333,
+        "f1": 0.0653
+      },
+      {
+        "conf": 0.4,
+        "tp": 10,
+        "fp": 140,
+        "fp_bg": 28,
+        "fn": 5,
+        "detections": 150,
+        "precision": 0.0667,
+        "recall": 0.6667,
+        "f1": 0.1212
+      },
+      {
+        "conf": 0.5,
+        "tp": 8,
+        "fp": 62,
+        "fp_bg": 14,
+        "fn": 7,
+        "detections": 70,
+        "precision": 0.1143,
+        "recall": 0.5333,
+        "f1": 0.1882
+      }
+    ]
+  }
+}

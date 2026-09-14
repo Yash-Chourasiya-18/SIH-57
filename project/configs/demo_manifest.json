@@ -1,0 +1,94 @@
+{
+  "project": "MarineEye",
+  "phase": "Phase 6: Final Demo & Judge Hardening",
+  "scenarios": [
+    {
+      "scenario_id": "SCENARIO_A",
+      "name": "Shipwreck / Historical Debris Detection",
+      "filename": "WH_Gilbert_01.png",
+      "image_path": "dataset/raw/AI4Shipwrecks/yolo/images/test/WH_Gilbert_01.png",
+      "dimensions": {
+        "width": 1728,
+        "height": 936
+      },
+      "expected_purpose": "Primary shipwreck benchmark demonstrating multi-scale hybrid debris detection with high contrast acoustic shadow.",
+      "detection_expected": true,
+      "expected_class": "Ship Debris",
+      "expected_evidence_strength": "STRONG",
+      "metadata_available": false,
+      "expected_geolocation_status": "UNAVAILABLE"
+    },
+    {
+      "scenario_id": "SCENARIO_B",
+      "name": "Clean Seabed Background Verification",
+      "filename": "Artificial_Reef_01.png",
+      "image_path": "dataset/raw/AI4Shipwrecks/yolo/images/test/Artificial_Reef_01.png",
+      "dimensions": {
+        "width": 1728,
+        "height": 2476
+      },
+      "expected_purpose": "Demonstrates strict zero false-alarm background suppression on pristine acoustic seabed swaths.",
+      "detection_expected": false,
+      "expected_class": null,
+      "expected_evidence_strength": "WEAK",
+      "metadata_available": false,
+      "expected_geolocation_status": "UNAVAILABLE"
+    },
+    {
+      "scenario_id": "SCENARIO_C",
+      "name": "Subtle Reef Debris / Strong Evidence",
+      "filename": "Artificial_Reef_02.png",
+      "image_path": "dataset/raw/AI4Shipwrecks/yolo/images/test/Artificial_Reef_02.png",
+      "dimensions": {
+        "width": 1728,
+        "height": 2480
+      },
+      "expected_purpose": "Demonstrates detection of low-contrast, highly textured acoustic debris with strong shadow profile.",
+      "detection_expected": true,
+      "expected_class": "Ship Debris",
+      "expected_evidence_strength": "STRONG",
+      "metadata_available": false,
+      "expected_geolocation_status": "UNAVAILABLE"
+    },
+    {
+      "scenario_id": "SCENARIO_D",
+      "name": "High-Aspect Along-Track Swath",
+      "filename": "Barge_No_1_15.png",
+      "image_path": "dataset/raw/AI4Shipwrecks/yolo/images/test/Barge_No_1_15.png",
+      "dimensions": {
+        "width": 1728,
+        "height": 3111
+      },
+      "expected_purpose": "Demonstrates aspect ratio invariance across extreme-dimension along-track survey swaths (3111px vertical waterfall).",
+      "detection_expected": true,
+      "expected_class": "Ship Debris",
+      "expected_evidence_strength": "STRONG",
+      "metadata_available": false,
+      "expected_geolocation_status": "UNAVAILABLE"
+    },
+    {
+      "scenario_id": "SCENARIO_E",
+      "name": "Verified Sonar Navigation Telemetry Integration",
+      "filename": "WH_Gilbert_01.png",
+      "image_path": "dataset/raw/AI4Shipwrecks/yolo/images/test/WH_Gilbert_01.png",
+      "dimensions": {
+        "width": 1728,
+        "height": 936
+      },
+      "expected_purpose": "Demonstrates the complete Phase 3/4 pipeline ingesting verified navigation telemetry (NMEA/GeoTIFF metadata).",
+      "detection_expected": true,
+      "expected_class": "Ship Debris",
+      "expected_evidence_strength": "STRONG",
+      "metadata_available": true,
+      "telemetry_payload": {
+        "latitude": -20.0,
+        "longitude": 80.0,
+        "depth": 42.5,
+        "heading": 127.4,
+        "timestamp": "2026-09-14T10:30:00Z",
+        "ping_id": "PING_000123"
+      },
+      "expected_geolocation_status": "VERIFIED"
+    }
+  ]
+}

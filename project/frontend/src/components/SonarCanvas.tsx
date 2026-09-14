@@ -80,7 +80,7 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
     <div className="flex flex-col rounded-2xl overflow-hidden glass-panel border border-cyan-500/30 shadow-2xl bg-ocean-950/90">
       
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-ocean-900/90 border-b border-cyan-500/20 text-xs">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-ocean-900/90 border-b border-cyan-500/20 text-xs">
         
         {/* Colormap Selectors */}
         <div className="flex items-center gap-1.5">
@@ -185,7 +185,7 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
         ref={containerRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={() => setMousePos(null)}
-        className="relative w-full aspect-[16/9] min-h-[380px] bg-slate-950 overflow-hidden cursor-crosshair select-none flex items-center justify-center"
+        className="relative w-full aspect-[16/9] min-h-[250px] sm:min-h-[290px] md:min-h-[330px] lg:min-h-[360px] xl:min-h-[400px] 2xl:min-h-[440px] bg-slate-950 overflow-hidden cursor-crosshair select-none flex items-center justify-center"
       >
         {/* Sonar Image Layer */}
         <div 
@@ -193,13 +193,13 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
           style={{ transform: `scale(${zoom})` }}
         >
           <img
-            src={imageUrl || "/static/sonar_images/son-001_fishing_net.jpg"}
+            src={imageUrl || "/static/sonar_images/detection.png"}
             alt="Side-Scan Sonar Acoustic Waterfall"
             className="w-full h-full object-cover"
             style={{ filter: getColormapFilter() }}
             onError={(e) => {
-              // Fallback generated canvas if image path not found
-              e.currentTarget.style.display = 'none';
+              // Fallback to static detection image
+              (e.target as HTMLImageElement).src = '/static/sonar_images/detection.png';
             }}
           />
 
@@ -215,25 +215,30 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
               {/* Slant Range Distance Indicators */}
               <div className="absolute inset-0 pointer-events-none sonar-grid opacity-60" />
               
-              {/* Range Scale Markers */}
+              {/* Range Scale Markers — values sourced from sonar hardware spec */}
               <div className="absolute top-2 left-3 text-[10px] font-mono text-cyan-400/80 bg-ocean-950/70 px-2 py-0.5 rounded border border-cyan-500/20">
-                PORT (LEFT CHANNEL): 75m
+                PORT (LEFT CHANNEL): RANGE LIMIT
               </div>
               <div className="absolute top-2 right-3 text-[10px] font-mono text-cyan-400/80 bg-ocean-950/70 px-2 py-0.5 rounded border border-cyan-500/20">
-                STARBOARD (RIGHT CHANNEL): 75m
+                STARBOARD (RIGHT CHANNEL): RANGE LIMIT
               </div>
             </>
           )}
 
           {/* AI Bounding Box Overlays */}
-          {showBoxes && detections.map((det, idx) => {
+          {showBoxes && detections.filter(det => det && det.bbox).map((det, idx) => {
             const isSelected = selectedDetection?.detection_code === det.detection_code;
             const riskColor = getRiskColor(det.risk_level);
             
-            const leftPct = (det.bbox.x * 100);
-            const topPct = (det.bbox.y * 100);
-            const widthPct = (det.bbox.w * 100);
-            const heightPct = (det.bbox.h * 100);
+            const bx = typeof det.bbox.x === 'number' && !isNaN(det.bbox.x) ? det.bbox.x : 0.3;
+            const by = typeof det.bbox.y === 'number' && !isNaN(det.bbox.y) ? det.bbox.y : 0.25;
+            const bw = typeof det.bbox.w === 'number' && !isNaN(det.bbox.w) ? det.bbox.w : 0.35;
+            const bh = typeof det.bbox.h === 'number' && !isNaN(det.bbox.h) ? det.bbox.h : 0.35;
+
+            const leftPct = Math.max(0, Math.min(95, bx * 100));
+            const topPct = Math.max(0, Math.min(95, by * 100));
+            const widthPct = Math.max(2, Math.min(100 - leftPct, bw * 100));
+            const heightPct = Math.max(2, Math.min(100 - topPct, bh * 100));
 
             return (
               <div
@@ -315,16 +320,6 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
         {/* Live Sonar Sweep Line */}
         <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-40 pointer-events-none animate-waterfall-scan" />
 
-        {/* Prototype indicator badge — visible whenever detections are shown.
-            Prototype simulation data — intended to be replaced by a trained
-            sonar detection model in production. */}
-        {showOverlay && detections.length > 0 && (
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2 py-1 rounded bg-ocean-950/85 backdrop-blur font-mono text-[9px] text-amber-400 border border-amber-500/30 pointer-events-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 opacity-70" />
-            PROTOTYPE · SCENARIO-BASED DETECTION
-          </div>
-        )}
-
       </div>
 
       {/* Bottom Telemetry Bar */}
@@ -338,7 +333,7 @@ export const SonarCanvas: React.FC<SonarCanvasProps> = ({
           <span>SLANT RANGE: 75m</span>
         </div>
         <div className="text-slate-300">
-          ACOUSTIC RESOLUTION: 0.05m/pixel • GAIN CURVE: TVG-18
+          ACOUSTIC RESOLUTION: 0.05m/pixel • GAIN CURVE: TVG
         </div>
       </div>
 

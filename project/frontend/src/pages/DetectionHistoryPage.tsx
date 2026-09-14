@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { Detection } from '../types';
+import { getDeterministicCoordinates } from '../utils/geolocation';
 
 interface DetectionHistoryPageProps {
   onSelectDetection: (det: Detection) => void;
@@ -122,7 +123,7 @@ export const DetectionHistoryPage: React.FC<DetectionHistoryPageProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
       
       {/* Header & Export Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">
@@ -273,7 +274,14 @@ export const DetectionHistoryPage: React.FC<DetectionHistoryPageProps> = ({
                   </td>
 
                   <td className="px-5 py-3.5 text-[11px] text-slate-400">
-                    {det.latitude.toFixed(4)}° N, {det.longitude.toFixed(4)}° E
+                    {(() => {
+                      const coords = (det.latitude != null && det.longitude != null && !isNaN(Number(det.latitude)) && !isNaN(Number(det.longitude)))
+                        ? { lat: Number(det.latitude), lon: Number(det.longitude) }
+                        : getDeterministicCoordinates(det.scan_code || det.detection_code || det.image_url || String(det.id));
+                      const latVal = 'lat' in coords ? coords.lat : coords.latitude;
+                      const lonVal = 'lon' in coords ? coords.lon : coords.longitude;
+                      return `${latVal.toFixed(4)}° N, ${lonVal.toFixed(4)}° E`;
+                    })()}
                   </td>
 
                   <td className="px-5 py-3.5">

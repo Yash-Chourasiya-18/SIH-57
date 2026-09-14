@@ -7,6 +7,7 @@ import {
   User,
   ObjectCategory
 } from '../types';
+import { getDeterministicCoordinates } from '../utils/geolocation';
 
 const rawApiBase = import.meta.env.VITE_API_BASE_URL;
 const API_BASE = rawApiBase
@@ -83,10 +84,10 @@ export const api = {
           frequency_khz: 455,
           altitude_m: 12.5,
           slant_range_m: 75.0,
-          latitude: 11.0168,
-          longitude: 76.9558,
+          latitude: 9.9600,
+          longitude: 75.6700,
           depth_m: 42.0,
-          survey_area: "Arabian Sea - Sector 7",
+          survey_area: "Arabian Sea - Transect Point Charlie",
           target_type: "Fishing Net",
           risk_level: "HIGH",
           risk_score: 82,
@@ -96,16 +97,16 @@ export const api = {
         {
           id: 2,
           scan_code: "SON-002",
-          title: "Bay of Bengal Port Approach - Metallic Debris",
+          title: "Arabian Sea Transect #04 - Metallic Cargo Debris",
           file_name: "son-002_metal_debris.jpg",
           file_path: "/static/sonar_images/son-002_metal_debris.jpg",
           frequency_khz: 900,
           altitude_m: 10.0,
           slant_range_m: 50.0,
-          latitude: 11.0231,
-          longitude: 76.9612,
+          latitude: 9.8900,
+          longitude: 75.6000,
           depth_m: 36.0,
-          survey_area: "Chennai Outer Anchorage",
+          survey_area: "Arabian Sea - Transect Point Bravo",
           target_type: "Metal Debris",
           risk_level: "MEDIUM",
           risk_score: 68,
@@ -115,16 +116,16 @@ export const api = {
         {
           id: 3,
           scan_code: "SON-003",
-          title: "Lakshadweep Deep Trench - Out-of-Distribution Signature",
+          title: "Arabian Sea Transect #04 - Out-of-Distribution Signature",
           file_name: "son-003_unknown_anomaly.jpg",
           file_path: "/static/sonar_images/son-003_unknown_anomaly.jpg",
           frequency_khz: 455,
           altitude_m: 15.0,
           slant_range_m: 100.0,
-          latitude: 11.0282,
-          longitude: 76.9671,
+          latitude: 10.1000,
+          longitude: 75.7900,
           depth_m: 51.0,
-          survey_area: "Lakshadweep Ridge",
+          survey_area: "Arabian Sea - Transect Point Echo",
           target_type: "Unknown Anomaly",
           risk_level: "HIGH",
           risk_score: 76,
@@ -134,16 +135,16 @@ export const api = {
         {
           id: 4,
           scan_code: "SON-004",
-          title: "Gulf of Mannar Coral Zone - Sunken Hull Section",
+          title: "Arabian Sea Transect #04 - Sunken Hull Section",
           file_name: "son-004_ship_debris.jpg",
           file_path: "/static/sonar_images/son-004_ship_debris.jpg",
           frequency_khz: 455,
           altitude_m: 11.0,
           slant_range_m: 75.0,
-          latitude: 11.0112,
-          longitude: 76.9490,
+          latitude: 10.0300,
+          longitude: 75.7300,
           depth_m: 28.5,
-          survey_area: "Gulf of Mannar Marine Sanctuary",
+          survey_area: "Arabian Sea - Transect Point Delta",
           target_type: "Ship Debris",
           risk_level: "CRITICAL",
           risk_score: 92,
@@ -153,20 +154,39 @@ export const api = {
         {
           id: 5,
           scan_code: "SON-005",
-          title: "Goa Coastal Shoal - Microplastic & Synthetic Accumulation",
+          title: "Arabian Sea Transect #04 - Microplastic & Synthetic Accumulation",
           file_name: "son-005_plastic_debris.jpg",
           file_path: "/static/sonar_images/son-005_plastic_debris.jpg",
           frequency_khz: 900,
           altitude_m: 8.5,
           slant_range_m: 40.0,
-          latitude: 11.0340,
-          longitude: 76.9740,
+          latitude: 10.1600,
+          longitude: 75.8450,
           depth_m: 22.0,
-          survey_area: "Goa Continental Shelf",
+          survey_area: "Arabian Sea - Transect Point Foxtrot",
           target_type: "Plastic Debris",
           risk_level: "MEDIUM",
           risk_score: 55,
           confidence: 0.85,
+          is_anomaly: false
+        },
+        {
+          id: 6,
+          scan_code: "SON-006",
+          title: "Arabian Sea Transect #04 - Natural Basalt Reef Outcrop",
+          file_name: "son-006_rock___natural_object.jpg",
+          file_path: "/static/sonar_images/son-006_rock___natural_object.jpg",
+          frequency_khz: 100,
+          altitude_m: 9.0,
+          slant_range_m: 150.0,
+          latitude: 9.8300,
+          longitude: 75.5450,
+          depth_m: 18.0,
+          survey_area: "Arabian Sea - Transect Point Alpha",
+          target_type: "Rock / Natural Object",
+          risk_level: "LOW",
+          risk_score: 22,
+          confidence: 0.89,
           is_anomaly: false
         }
       ];
@@ -181,6 +201,27 @@ export const api = {
     });
     if (!res.ok) throw new Error('Upload failed');
     return await res.json();
+  },
+
+  // MarineEye Step 26 Multi-Scale 768 Hybrid Inference
+  async detectHybrid(formData: FormData) {
+    const res = await fetch(`${API_BASE}/sonar/detect-hybrid`, {
+      method: 'POST',
+      body: formData
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Hybrid AI detection failed');
+    }
+    return await res.json();
+  },
+
+  // Report Export URLs
+  getExportJsonUrl(scanId: number | string): string {
+    return `${API_BASE}/sonar/export/json/${scanId}`;
+  },
+  getExportCsvUrl(scanId: number | string): string {
+    return `${API_BASE}/sonar/export/csv/${scanId}`;
   },
 
   // AI Analysis Execution
@@ -219,7 +260,22 @@ export const api = {
     try {
       const res = await fetch(`${API_BASE}/detections?${params.toString()}`);
       if (!res.ok) throw new Error('Failed to fetch detections');
-      return await res.json();
+      const data: any[] = await res.json();
+      return data.map((d: any) => {
+        if (d.latitude == null || d.longitude == null || isNaN(Number(d.latitude)) || isNaN(Number(d.longitude))) {
+          const fallbackCoords = getDeterministicCoordinates(d.scan_code || d.detection_code || d.image_url || String(d.id));
+          return {
+            ...d,
+            latitude: fallbackCoords.latitude,
+            longitude: fallbackCoords.longitude
+          };
+        }
+        return {
+          ...d,
+          latitude: Number(d.latitude),
+          longitude: Number(d.longitude)
+        };
+      });
     } catch (err) {
       console.warn('Fallback detections data');
       return [
@@ -234,8 +290,8 @@ export const api = {
           risk_score: 82,
           estimated_size: "8.4m × 2.1m",
           estimated_depth: 42.0,
-          latitude: 11.0168,
-          longitude: 76.9558,
+          latitude: 9.9600,
+          longitude: 75.6700,
           bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
           acoustic_shadow_len_m: 3.2,
           is_anomaly: false,
@@ -257,14 +313,14 @@ export const api = {
           risk_score: 68,
           estimated_size: "4.8m × 2.4m",
           estimated_depth: 36.0,
-          latitude: 11.0231,
-          longitude: 76.9612,
+          latitude: 9.8900,
+          longitude: 75.6000,
           bbox: { x: 0.40, y: 0.34, w: 0.24, h: 0.26 },
           acoustic_shadow_len_m: 2.8,
           is_anomaly: false,
           ood_score: 0.18,
           known_similarity: 0.88,
-          why_risk: "Metallic cargo remnant in commercial approach channel. Moderate navigation collision hazard.",
+          why_risk: "Metallic cargo remnant in offshore transit corridor. Moderate acoustic backscatter signature.",
           recommendation: "Log coordinates into NAVAREA marine hazard database and monitor displacement.",
           status: "Verified",
           created_at: "Today, 11:05"
@@ -280,8 +336,8 @@ export const api = {
           risk_score: 76,
           estimated_size: "6.2m × 5.8m",
           estimated_depth: 51.0,
-          latitude: 11.0282,
-          longitude: 76.9671,
+          latitude: 10.1000,
+          longitude: 75.7900,
           bbox: { x: 0.35, y: 0.28, w: 0.30, h: 0.36 },
           acoustic_shadow_len_m: 4.1,
           is_anomaly: true,
@@ -303,17 +359,63 @@ export const api = {
           risk_score: 92,
           estimated_size: "18.5m × 8.2m",
           estimated_depth: 28.5,
-          latitude: 11.0112,
-          longitude: 76.9490,
+          latitude: 10.0300,
+          longitude: 75.7300,
           bbox: { x: 0.28, y: 0.22, w: 0.44, h: 0.48 },
           acoustic_shadow_len_m: 7.8,
           is_anomaly: false,
           ood_score: 0.08,
           known_similarity: 0.95,
-          why_risk: "Large-scale structural wreckage in shallow coral conservation channel. Critical obstruction danger.",
-          recommendation: "Immediate port authority notification and marine exclusion zone establishment.",
+          why_risk: "Large-scale structural wreckage in shelf shipping corridor. Critical obstruction danger.",
+          recommendation: "ROV/diver ground-truth survey recommended. Coordinate with maritime authority.",
           status: "Flagged for ROV",
           created_at: "3 days ago"
+        },
+        {
+          id: 5,
+          detection_code: "DET-005",
+          scan_code: "SON-005",
+          image_url: "/static/sonar_images/son-005_plastic_debris.jpg",
+          object_type: "Plastic Debris",
+          confidence: 0.85,
+          risk_level: "MEDIUM",
+          risk_score: 55,
+          estimated_size: "3.5m × 2.0m",
+          estimated_depth: 22.0,
+          latitude: 10.1600,
+          longitude: 75.8450,
+          bbox: { x: 0.38, y: 0.30, w: 0.22, h: 0.25 },
+          acoustic_shadow_len_m: 1.6,
+          is_anomaly: false,
+          ood_score: 0.15,
+          known_similarity: 0.87,
+          why_risk: "Diffuse synthetic polymer accumulation on benthic substrate.",
+          recommendation: "Schedule for routine environmental cleanup transect.",
+          status: "Review",
+          created_at: "4 days ago"
+        },
+        {
+          id: 6,
+          detection_code: "DET-006",
+          scan_code: "SON-006",
+          image_url: "/static/sonar_images/son-006_rock___natural_object.jpg",
+          object_type: "Rock / Natural Object",
+          confidence: 0.89,
+          risk_level: "LOW",
+          risk_score: 22,
+          estimated_size: "12.0m × 7.5m",
+          estimated_depth: 18.0,
+          latitude: 9.8300,
+          longitude: 75.5450,
+          bbox: { x: 0.30, y: 0.25, w: 0.38, h: 0.40 },
+          acoustic_shadow_len_m: 2.2,
+          is_anomaly: false,
+          ood_score: 0.05,
+          known_similarity: 0.94,
+          why_risk: "Natural geological basalt formation. Stable bathymetric feature.",
+          recommendation: "No intervention required. Charted as benign seabed feature.",
+          status: "Verified",
+          created_at: "5 days ago"
         }
       ];
     }
@@ -349,7 +451,7 @@ export const api = {
           current_image: "/static/sonar_images/survey_2026_current.jpg",
           change_detected: true,
           change_confidence: 0.84,
-          change_summary: "Substantial new acoustic backscatter detected at coordinates 11.0168° N, 76.9558° E. Synthetic monofilament netting bundle (8.4m span) has accumulated over benthic substrate since the 2024 baseline survey."
+          change_summary: "Substantial new acoustic backscatter detected at coordinates 9.9500° N, 75.7000° E. Synthetic monofilament netting bundle (8.4m span) has accumulated over benthic substrate since the 2024 baseline survey."
         }
       ];
     }

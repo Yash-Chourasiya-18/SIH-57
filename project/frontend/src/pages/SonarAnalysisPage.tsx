@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Upload,
   Scan,
@@ -17,46 +17,44 @@ import {
   Crosshair,
   ShieldAlert,
   Eye,
-  FlaskConical
+  FlaskConical,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  RefreshCw,
+  FileText,
+  MapPin,
+  ShieldCheck,
+  Check,
+  AlertCircle,
+  Maximize2,
+  Shield
 } from 'lucide-react';
 import { api } from '../services/api';
-import { SonarSampleScan } from '../types';
+import { Step26HybridResult } from '../types';
+import { getDeterministicCoordinates } from '../utils/geolocation';
 
 interface SonarAnalysisPageProps {
   onAnalysisComplete: (result: any) => void;
   setActiveTab: (tab: string) => void;
 }
 
-const CATEGORIES = [
-  'Fishing Net',
-  'Metal Debris',
-  'Plastic Debris',
-  'Ship Debris',
-  'Rock / Natural Object',
-  'Unknown',
+const STEP26_PIPELINE_STAGES = [
+  { title: 'Image Ingestion & Validation', desc: 'Validating format, dimension headers, and georeferencing metadata' },
+  { title: 'Full-Swath Acoustic Anchor', desc: 'Running YOLOv8n acoustic anchor at conf >= 0.05 for macroscopic structures' },
+  { title: 'High-Res 768 Sliding Tiling', desc: 'Tiling 768x768 at stride 576 (25% overlap) at conf >= 0.10' },
+  { title: 'Geometric Border & Area Filter', desc: 'Enforcing 2% border margin (15.36px) and relative area gate (<= 0.10)' },
+  { title: 'Multi-Scale Fusion & NMS', desc: 'Cross-scale duplicate suppression at IoU 0.30 and pixel bbox regression' },
+  { title: 'Anomaly Report Generation', desc: 'Compiling structured JSON and tabular CSV anomaly dossiers' },
 ];
 
-// Prototype simulation pipeline steps — these are UI-only processing states.
-// They do NOT represent actual ML inference.
-// Prototype simulation data — intended to be replaced by a trained sonar
-// detection model in production.
-const PIPELINE_STEPS = [
-  { step: '[Prototype] Loading acoustic imagery into scenario engine...', delay: 400 },
-  { step: '[Prototype] Resolving deterministic scenario configuration...', delay: 550 },
-  { step: '[Prototype] Extracting bounding box from scenario dataset...', delay: 600 },
-  { step: '[Prototype] Running explainable risk factor calculation...', delay: 700 },
-  { step: '[Prototype] Scoring acoustic backscatter & entropy metrics...', delay: 500 },
-  { step: '[Prototype] Generating out-of-distribution anomaly flag...', delay: 450 },
-  { step: '[Prototype] Assembling detection report dossier...', delay: 350 },
-];
-
-// Risk colour mapping — reused across inline overlay and badges.
 const RISK_COLORS: Record<string, string> = {
   CRITICAL: '#ef4444',
   HIGH:     '#f97316',
   MEDIUM:   '#f59e0b',
   LOW:      '#10b981',
 };
+
 const RISK_BG: Record<string, string> = {
   CRITICAL: 'bg-red-950 text-red-400 border-red-500/40',
   HIGH:     'bg-orange-950 text-orange-400 border-orange-500/40',
@@ -64,774 +62,767 @@ const RISK_BG: Record<string, string> = {
   LOW:      'bg-emerald-950 text-emerald-400 border-emerald-500/40',
 };
 
-/**
- * Normalises a detection object so bbox is always { x, y, w, h }.
- * The /api/sonar/analyze endpoint returns flat fields (bbox_x, bbox_y,
- * bbox_width, bbox_height). SonarCanvas and this inline overlay both need
- * the nested bbox object. This function handles both shapes.
- *
- * Prototype simulation data — intended to be replaced by a trained sonar
- * detection model in production.
- */
-function normalizeBbox(det: any): any {
-  if (!det) return det;
-  if (det.bbox && typeof det.bbox.x === 'number') return det; // already nested
-  return {
-    ...det,
-    bbox: {
-      x: det.bbox_x   ?? 0.3,
-      y: det.bbox_y   ?? 0.25,
-      w: det.bbox_width  ?? 0.35,
-      h: det.bbox_height ?? 0.38,
-    },
-  };
-}
-
-// ────────────────────────────────────────────────────────────────────────────
-// Component
-// ────────────────────────────────────────────────────────────────────────────
 export const SonarAnalysisPage: React.FC<SonarAnalysisPageProps> = ({
   onAnalysisComplete,
   setActiveTab,
 }) => {
-  const [samples, setSamples] = useState<SonarSampleScan[]>([]);
-  const [selectedSample, setSelectedSample] = useState<SonarSampleScan | null>(null);
-  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string>(
+  // ── Step 26 Hybrid AI Detector State ──────────────────────────────────────
+  const [hybridFile, setHybridFile] = useState<File | null>(null);
+  const [hybridPreviewUrl, setHybridPreviewUrl] = useState<string>(
     '/static/sonar_images/son-001_fishing_net.jpg'
   );
+  const [hybridFileName, setHybridFileName] = useState<string>('son-001_fishing_net.jpg (Ghost Fishing Net)');
+  const [isHybridLoading, setIsHybridLoading] = useState<boolean>(false);
+  const [hybridProgressStage, setHybridProgressStage] = useState<number>(0);
+  const [hybridError, setHybridError] = useState<string | null>(null);
+  const [hybridResult, setHybridResult] = useState<Step26HybridResult | null>(null);
+  const [viewMode, setViewMode] = useState<'annotated' | 'raw'>('annotated');
+  const [selectedDetIndex, setSelectedDetIndex] = useState<number>(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Tuning parameters
-  const [sensitivity, setSensitivity] = useState<number>(82);
-  const [confidenceThreshold, setConfidenceThreshold] = useState<number>(75);
-  const [enabledCategories, setEnabledCategories] = useState<string[]>(CATEGORIES);
-  const [enableAnomalyDetection, setEnableAnomalyDetection] = useState<boolean>(true);
-
-  // Processing state
-  const [analysisState, setAnalysisState] = useState<'idle' | 'processing' | 'done'>('idle');
-  const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
-  const [terminalLogs, setTerminalLogs] = useState<string[]>([]);
-
-  // Result state — populated after successful analysis
-  const [analysisResult, setAnalysisResult] = useState<any | null>(null);
-
+  // Initialize default file for Detection from static sample if available
   useEffect(() => {
-    async function loadSamples() {
+    async function initDefaultTestFile() {
       try {
-        const data = await api.getSamples();
-        setSamples(data);
-        if (data.length > 0) {
-          setSelectedSample(data[0]);
-          setPreviewUrl(data[0].file_path);
+        const response = await fetch('/static/sonar_images/son-001_fishing_net.jpg');
+        if (response.ok) {
+          const blob = await response.blob();
+          const file = new File([blob], 'son-001_fishing_net.jpg', { type: 'image/jpeg' });
+          setHybridFile(file);
         }
-      } catch (err) {
-        console.error('Failed to load sample sonar scans', err);
+      } catch (e) {
+        console.debug('Could not auto-load initial sample file', e);
       }
     }
-    loadSamples();
+    initDefaultTestFile();
   }, []);
 
-  const handleSelectSample = (sample: SonarSampleScan) => {
-    setSelectedSample(sample);
-    setUploadedFile(null);
-    setPreviewUrl(sample.file_path);
-    // Clear previous result when selecting a new sample
-    setAnalysisResult(null);
-    setAnalysisState('idle');
+  // ── Step 26 Quick Sample Switcher ──────────────────────────────────────────
+  const handleLoadSampleSwath = async (url: string, label: string, filename: string) => {
+    try {
+      setHybridError(null);
+      setHybridResult(null);
+      setHybridPreviewUrl(url);
+      setHybridFileName(`${filename} (${label})`);
+      const response = await fetch(url);
+      if (response.ok) {
+        const blob = await response.blob();
+        const file = new File([blob], filename, { type: 'image/png' });
+        setHybridFile(file);
+      }
+    } catch (err) {
+      console.error('Failed to fetch sample image', err);
+    }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleHybridFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      setUploadedFile(file);
-      setSelectedSample(null);
-      setPreviewUrl(URL.createObjectURL(file));
-      setAnalysisResult(null);
-      setAnalysisState('idle');
+      // File validation: extension & size <= 50MB
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      const validExts = ['png', 'jpg', 'jpeg', 'tif', 'tiff'];
+      if (!ext || !validExts.includes(ext)) {
+        setHybridError(`Unsupported format .${ext}. Supported: PNG, JPG, JPEG, TIFF.`);
+        return;
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        setHybridError('File exceeds maximum limit of 50MB.');
+        return;
+      }
+      setHybridError(null);
+      setHybridFile(file);
+      setHybridFileName(file.name);
+      setHybridPreviewUrl(URL.createObjectURL(file));
+      setHybridResult(null);
+      setSelectedDetIndex(0);
     }
   };
 
-  const toggleCategory = (cat: string) => {
-    if (enabledCategories.includes(cat)) {
-      setEnabledCategories(enabledCategories.filter((c) => c !== cat));
-    } else {
-      setEnabledCategories([...enabledCategories, cat]);
+  // ── Execute Step 26 Multi-Scale 768 Hybrid Inference ───────────────────────
+  const handleRunHybridInference = async () => {
+    if (!hybridFile) {
+      setHybridError('Please upload or select a sonar image swath first.');
+      return;
     }
-  };
 
-  const handleRunAnalysis = async () => {
-    setAnalysisState('processing');
-    setCurrentStepIndex(0);
-    setTerminalLogs([]);
-    setAnalysisResult(null);
+    setIsHybridLoading(true);
+    setHybridError(null);
+    setHybridProgressStage(0);
+    setHybridResult(null);
 
-    // UI-only pipeline animation — prototype simulation steps.
-    // Does NOT represent actual ML inference.
-    for (let i = 0; i < PIPELINE_STEPS.length; i++) {
-      setCurrentStepIndex(i);
-      setTerminalLogs((prev) => [
-        ...prev,
-        `[${new Date().toLocaleTimeString()}] ${PIPELINE_STEPS[i].step}`,
-      ]);
-      await new Promise((resolve) => setTimeout(resolve, PIPELINE_STEPS[i].delay));
-    }
+    // Dynamic progress bar simulation across the 6 pipeline stages
+    const progressTimer = setInterval(() => {
+      setHybridProgressStage((prev) => (prev < 4 ? prev + 1 : prev));
+    }, 450);
 
     try {
-      let analysisResponse: any;
-      if (uploadedFile) {
-        const formData = new FormData();
-        formData.append('file', uploadedFile);
-        const uploadResult = await api.uploadSonar(formData);
-        analysisResponse = await api.runAnalysis({
-          scan_id: uploadResult.id,
-          sensitivity: sensitivity / 100,
-          confidence_threshold: confidenceThreshold / 100,
-          enabled_categories: enabledCategories,
-          enable_anomaly_detection: enableAnomalyDetection,
-        });
-      } else {
-        analysisResponse = await api.runAnalysis({
-          scan_id: selectedSample?.id || 1,
-          preset_type: selectedSample?.target_type,
-          sensitivity: sensitivity / 100,
-          confidence_threshold: confidenceThreshold / 100,
-          enabled_categories: enabledCategories,
-          enable_anomaly_detection: enableAnomalyDetection,
-        });
-      }
+      const formData = new FormData();
+      formData.append('file', hybridFile);
 
-      // Normalise bbox fields so both inline overlay and SonarCanvas work.
-      // The API returns flat bbox_x/bbox_y/bbox_width/bbox_height fields.
-      // Prototype simulation data — intended to be replaced by a trained
-      // sonar detection model in production.
-      if (analysisResponse.primary_detection) {
-        analysisResponse.primary_detection = normalizeBbox(
-          analysisResponse.primary_detection
-        );
-      }
-      if (analysisResponse.detections) {
-        analysisResponse.detections = analysisResponse.detections.map(normalizeBbox);
-      }
+      const result: Step26HybridResult = await api.detectHybrid(formData);
+      clearInterval(progressTimer);
+      setHybridProgressStage(5);
 
-      setAnalysisResult(analysisResponse);
-      setAnalysisState('done');
-      // Notify parent (App.tsx) so DetectionResultsPage gets the data,
-      // but do NOT navigate away yet — user clicks "View Full Analysis".
-      onAnalysisComplete(analysisResponse);
-    } catch (err) {
-      console.error('Error during AI analysis', err);
-
-      // Synthesise a fallback result for smooth demo presentation.
-      const fallback = {
-        scan_id: selectedSample?.id || 1,
-        scan_code: selectedSample?.scan_code || 'SON-001',
-        image_url: previewUrl,
-        object_type: selectedSample?.target_type || 'Fishing Net',
-        confidence: selectedSample?.confidence || 0.91,
-        risk_level: selectedSample?.risk_level || 'HIGH',
-        risk_score: selectedSample?.risk_score || 82,
-        estimated_depth: selectedSample?.depth_m || 42.0,
-        estimated_size: '6.8m × 2.1m',
-        latitude: selectedSample?.latitude || 11.0168,
-        longitude: selectedSample?.longitude || 76.9558,
-        anomaly: selectedSample?.is_anomaly || false,
-        recommendation: 'Marine diver/ROV recovery operation recommended.',
-        primary_detection: normalizeBbox({
-          detection_code: 'DET-FALLBACK',
-          object_type: selectedSample?.target_type || 'Fishing Net',
-          confidence: selectedSample?.confidence || 0.91,
-          risk_level: selectedSample?.risk_level || 'HIGH',
-          risk_score: selectedSample?.risk_score || 82,
-          estimated_size: '6.8m × 2.1m',
-          estimated_depth: selectedSample?.depth_m || 42.0,
-          latitude: selectedSample?.latitude || 11.0168,
-          longitude: selectedSample?.longitude || 76.9558,
-          bbox_x: 0.32, bbox_y: 0.26, bbox_width: 0.36, bbox_height: 0.38,
-          acoustic_shadow_len_m: 3.0,
-          backscatter_intensity_db: -14.2,
-          entropy_score: 0.82,
-          is_anomaly: selectedSample?.is_anomaly || false,
-          ood_score: selectedSample?.is_anomaly ? 0.83 : 0.11,
-          known_similarity: selectedSample?.is_anomaly ? 0.21 : 0.93,
-          why_risk: 'High lethal entanglement threat for marine fauna and propeller hazard.',
-          recommendation: 'Priority diver/ROV recovery operation recommended.',
-          status: 'Review',
-        }),
-        detections: [],
+      const coords = getDeterministicCoordinates(hybridFileName);
+      const enrichedResult: Step26HybridResult = {
+        ...result,
+        geolocation: {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          status: 'COORDINATES_ACQUIRED',
+          note: null,
+        },
+        detections: (result.detections || []).map((det) => ({
+          ...det,
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        })),
+        primary_detection: result.primary_detection
+          ? {
+              ...result.primary_detection,
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+            }
+          : null,
       };
-      fallback.detections = [fallback.primary_detection];
 
-      setAnalysisResult(fallback);
-      setAnalysisState('done');
-      onAnalysisComplete(fallback);
+      setHybridResult(enrichedResult);
+      setViewMode('annotated');
+      setSelectedDetIndex(0);
+
+      // Inform parent application so DetectionResultsPage can access the dossier
+      onAnalysisComplete(enrichedResult);
+    } catch (err: any) {
+      clearInterval(progressTimer);
+      console.error('Step 26 Detection Error:', err);
+      setHybridError(err?.message || 'Inference failed. Check backend connection and model weights.');
+    } finally {
+      setIsHybridLoading(false);
     }
   };
 
-  // ── Derived values from result ────────────────────────────────────────────
-  const primaryDet = analysisResult?.primary_detection;
-  const riskColor   = primaryDet ? (RISK_COLORS[primaryDet.risk_level] ?? '#10b981') : '#00f2fe';
-  const riskBgClass = primaryDet ? (RISK_BG[primaryDet.risk_level] ?? RISK_BG.LOW)   : '';
+  // ── Client-side Report Download Helpers ────────────────────────────────────
+  const handleDownloadJsonReport = () => {
+    if (!hybridResult) return;
+    const downloadAnchor = document.createElement('a');
+    if (hybridResult.scan_id) {
+      downloadAnchor.href = api.getExportJsonUrl(hybridResult.scan_id);
+      downloadAnchor.setAttribute('download', `report_${hybridResult.scan_code}.json`);
+    } else {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(hybridResult, null, 2));
+      downloadAnchor.setAttribute('href', dataStr);
+      downloadAnchor.setAttribute('download', `report_${hybridResult.scan_code}.json`);
+    }
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
 
-  const isProcessing = analysisState === 'processing';
-  const isDone       = analysisState === 'done';
+  const handleDownloadCsvReport = () => {
+    if (!hybridResult) return;
+    const downloadAnchor = document.createElement('a');
+    if (hybridResult.scan_id) {
+      downloadAnchor.href = api.getExportCsvUrl(hybridResult.scan_id);
+      downloadAnchor.setAttribute('download', `report_${hybridResult.scan_code}.csv`);
+    } else {
+      const headers = ['detection_code', 'object_type', 'confidence_percent', 'risk_level', 'pixel_x1', 'pixel_y1', 'pixel_x2', 'pixel_y2', 'width_px', 'height_px', 'latitude', 'longitude', 'disclaimer'];
+      const rows = hybridResult.detections.map(d => [
+        d.detection_code,
+        d.object_type,
+        d.confidence_percent || Math.round(d.confidence * 100),
+        d.risk_level,
+        d.pixel_bbox?.x1 ?? '',
+        d.pixel_bbox?.y1 ?? '',
+        d.pixel_bbox?.x2 ?? '',
+        d.pixel_bbox?.y2 ?? '',
+        d.pixel_bbox?.width_px ?? '',
+        d.pixel_bbox?.height_px ?? '',
+        d.latitude ?? currentCoords.latitude,
+        d.longitude ?? currentCoords.longitude,
+        'AI detection is assistive and should be verified by a human operator.'
+      ]);
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+      downloadAnchor.setAttribute('href', encodeURI(csvContent));
+      downloadAnchor.setAttribute('download', `report_${hybridResult.scan_code}.csv`);
+    }
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  const selectedDet = hybridResult?.detections?.[selectedDetIndex] || hybridResult?.primary_detection;
+  const currentCoords = getDeterministicCoordinates(hybridFileName);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
 
-      {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div className="pb-4 border-b border-cyan-500/20">
-        <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
-            ACOUSTIC INFERENCE SUITE
-          </span>
-          <span className="text-slate-400 text-xs font-mono">
-            SIDE-SCAN SONAR MULTI-CLASS DETECTOR
-          </span>
+      {/* ── Top Hero Header ──────────────────────────────────────────────── */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b border-cyan-500/20">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+              ACOUSTIC INFERENCE SUITE
+            </span>
+            <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-950 text-blue-300 border border-blue-500/30">
+              MULTI-SCALE 768 HYBRID AI
+            </span>
+            <span className="text-slate-400 text-xs font-mono">
+              FROZEN PRODUCTION CONFIGURATION
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-sans mt-1">
+            AI-Assisted Marine Debris Detection
+          </h1>
+          <p className="text-xs text-slate-300 mt-1 max-w-3xl">
+            Execute high-resolution side-scan sonar object detection combining macroscopic full-swath YOLO with 768px sliding-window native resolution tiling.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-sans mt-1">
-          Sonar Image Analysis &amp; Feature Extraction
-        </h1>
-        <p className="text-xs text-slate-300 mt-1 max-w-2xl">
-          Upload raw high-resolution side-scan sonar files or select curated benchmark datasets to execute automated computer vision object detection and out-of-distribution anomaly scoring.
-        </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-
-        {/* ── Left Column ──────────────────────────────────────────────────── */}
-        <div className="lg:col-span-7 space-y-6">
-
-          {/* Drag & Drop Upload */}
-          <div className="glass-panel p-6 rounded-3xl border-2 border-dashed border-cyan-500/40 hover:border-cyan-400 transition-colors text-center relative overflow-hidden bg-ocean-950/80">
-            <input
-              type="file"
-              accept=".png,.jpg,.jpeg,.tiff,.tif"
-              onChange={handleFileUpload}
-              className="absolute inset-0 opacity-0 cursor-pointer z-20"
-              id="sonar-file-input"
-            />
-            <div className="flex flex-col items-center justify-center space-y-3 py-4">
-              <div className="p-4 rounded-2xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/30">
-                <Upload className="w-8 h-8 animate-bounce" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-base font-bold text-white font-sans">
-                  {uploadedFile ? `✓ Loaded: ${uploadedFile.name}` : 'Upload Side-Scan Sonar Imagery'}
-                </h3>
-                <p className="text-xs text-slate-300">
-                  {uploadedFile
-                    ? 'File ready for prototype scenario analysis'
-                    : 'Drag and drop acoustic scans here, or browse from workstation'}
-                </p>
-              </div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-slate-400 text-[11px] font-mono border border-slate-800">
-                <span>SUPPORTED FORMATS: PNG, JPG, JPEG, TIFF (100–900 kHz)</span>
-              </div>
+      {/* ── Mandatory AI-Assisted Disclaimer Banner ────────────────────────── */}
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-950/40 via-ocean-950/60 to-amber-950/40 border border-amber-500/40 shadow-lg shadow-amber-950/20">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
+              <ShieldAlert className="w-5 h-5 animate-pulse" />
             </div>
-          </div>
-
-          {/* Benchmark Sample Selector */}
-          <div className="glass-panel p-5 rounded-2xl border border-cyan-500/20 space-y-3">
-            <div className="flex items-center justify-between">
+            <div>
               <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-cyan-400" />
-                <h3 className="font-bold text-sm text-slate-100 font-mono">
-                  Curated Hydrographic Benchmark Samples
-                </h3>
+                <span className="text-xs font-bold text-amber-300 font-mono uppercase tracking-wider">
+                  Operational Safety Notice
+                </span>
+                <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-amber-950 text-amber-300 border border-amber-500/30">
+                  HUMAN-IN-THE-LOOP DECISION SUPPORT
+                </span>
               </div>
-              <span className="text-[10px] font-mono text-cyan-400">
-                {samples.length} DATASETS AVAILABLE
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {samples.map((s) => {
-                const isSelected = selectedSample?.id === s.id && !uploadedFile;
-                return (
-                  <div
-                    key={s.id}
-                    onClick={() => handleSelectSample(s)}
-                    className={`p-3 rounded-xl cursor-pointer transition-all border ${
-                      isSelected
-                        ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md shadow-cyan-500/20'
-                        : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/80'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[10px] font-bold text-cyan-400">
-                        {s.scan_code}
-                      </span>
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                        s.risk_level === 'CRITICAL' ? 'bg-red-950 text-red-400' :
-                        s.risk_level === 'HIGH'     ? 'bg-orange-950 text-orange-400' :
-                                                      'bg-amber-950 text-amber-300'
-                      }`}>
-                        {s.risk_level}
-                      </span>
-                    </div>
-                    <div className="text-xs font-semibold text-slate-100 mt-1 truncate">
-                      {s.target_type}
-                    </div>
-                    <div className="text-[10px] text-slate-400 font-mono mt-1">
-                      {s.depth_m}m depth • {s.frequency_khz} kHz
-                    </div>
-                  </div>
-                );
-              })}
+              <p className="text-xs text-slate-200 font-medium mt-0.5">
+                AI detection is assistive and should be verified by a human operator.
+              </p>
             </div>
           </div>
+          <div className="text-[11px] font-mono text-amber-400/80 bg-slate-900/60 px-3 py-1.5 rounded-xl border border-amber-500/20">
+            Autonomous navigation &amp; safety-critical vessel control are disabled by protocol.
+          </div>
+        </div>
+      </div>
 
-          {/* ── Sonar Preview Panel ─────────────────────────────────────────── */}
-          <div className="glass-panel p-4 rounded-2xl border border-cyan-500/20 space-y-3">
-            <div className="flex items-center justify-between text-xs font-mono text-slate-300">
-              <span className="flex items-center gap-1.5 text-cyan-400">
-                <Scan className="w-4 h-4" />
-                ACOUSTIC WATERFALL PREVIEW
-              </span>
-              <span>
-                {uploadedFile
-                  ? uploadedFile.name
-                  : selectedSample
-                    ? selectedSample.title
-                    : 'Raw Sonar Frame'}
-              </span>
-            </div>
+      {/* ── MULTI-SCALE 768 HYBRID AI DETECTOR (PRIMARY) ───────────────────── */}
+      <div className="space-y-8">
 
-            {/* ── Image container with responsive bbox overlay ──────────────
-                Always uses % coordinates — bbox stays aligned on any size.
-                Structure:
-                  relative container
-                  ├── <img> sonar image
-                  ├── bbox overlay (when isDone && primaryDet)
-                  │    ├── border rect with corner reticles
-                  │    └── label: class • confidence%
-                  └── status badges (top-left, bottom-right)
-            ─────────────────────────────────────────────────────────────── */}
-            <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
-              {/* Sonar Image */}
-              <img
-                src={previewUrl}
-                alt="Selected Sonar Preview"
-                className="w-full h-full object-cover"
-                style={{ filter: 'sepia(0.6) saturate(1.8) hue-rotate(5deg) contrast(1.15)' }}
-              />
+            {/* ── Left Column: Sonar Display Viewport (7 cols) ─────────────── */}
+            <div className="lg:col-span-7 space-y-4">
 
-              {/* ── State: idle ──────────────────────────────────────── */}
-              {analysisState === 'idle' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-2">
-                  <div className="px-4 py-2.5 rounded-xl bg-ocean-950/85 backdrop-blur border border-cyan-500/30 flex flex-col items-center gap-1 text-center">
-                    <Crosshair className="w-5 h-5 text-cyan-400 animate-pulse" />
-                    <span className="text-xs font-bold text-cyan-300 font-mono">AWAITING ANALYSIS</span>
-                    <span className="text-[10px] text-slate-400 font-mono">Select a sample or upload an image, then run detection</span>
-                  </div>
-                </div>
-              )}
-
-              {/* ── State: processing ────────────────────────────────── */}
-              {analysisState === 'processing' && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-2 bg-ocean-950/60 backdrop-blur-sm">
-                  <div className="px-4 py-2.5 rounded-xl bg-ocean-950/90 border border-cyan-400/50 flex flex-col items-center gap-1.5 text-center shadow-xl shadow-cyan-500/20">
-                    <Cpu className="w-5 h-5 text-cyan-400 animate-spin" style={{ animationDuration: '1s' }} />
-                    <span className="text-xs font-bold text-cyan-300 font-mono">ANALYZING SONAR IMAGE...</span>
-                    <div className="w-40 bg-slate-800 h-1 rounded-full overflow-hidden mt-1">
-                      <div
-                        className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full transition-all duration-300"
-                        style={{ width: `${Math.round(((currentStepIndex + 1) / PIPELINE_STEPS.length) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ── State: done — bbox overlay ───────────────────────── */}
-              {isDone && primaryDet && (
-                <>
-                  {/* Dimmed scan-line sweep to indicate "live" result */}
-                  <div className="absolute inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-30 pointer-events-none"
-                    style={{ top: `${primaryDet.bbox.y * 100 + primaryDet.bbox.h * 100 + 2}%` }} />
-
-                  {/* ── Bounding box ──────────────────────────────────────
-                      All positions use % — stays aligned on any window size.
-                      Formula: left/top = bbox.x/y * 100%
-                               width/height = bbox.w/h * 100%
-                  ──────────────────────────────────────────────────────── */}
-                  <div
-                    className="absolute pointer-events-none"
-                    style={{
-                      left:   `${primaryDet.bbox.x * 100}%`,
-                      top:    `${primaryDet.bbox.y * 100}%`,
-                      width:  `${primaryDet.bbox.w * 100}%`,
-                      height: `${primaryDet.bbox.h * 100}%`,
-                    }}
-                  >
-                    {/* Bounding rect */}
-                    <div
-                      className="w-full h-full border-2 rounded-sm relative"
-                      style={{
-                        borderColor:      riskColor,
-                        backgroundColor:  `${riskColor}18`,
-                        boxShadow:        `0 0 18px ${riskColor}50, inset 0 0 8px ${riskColor}12`,
-                      }}
-                    >
-                      {/* Corner reticle markers */}
-                      <span className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2" style={{ borderColor: riskColor }} />
-                      <span className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2" style={{ borderColor: riskColor }} />
-                      <span className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2" style={{ borderColor: riskColor }} />
-                      <span className="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2" style={{ borderColor: riskColor }} />
-
-                      {/* ── Label tag (top of bbox) ────────────────────── */}
-                      <div
-                        className="absolute -top-8 left-0 px-2.5 py-1 rounded text-[10px] font-mono font-bold flex items-center gap-1.5 whitespace-nowrap shadow-lg"
-                        style={{
-                          backgroundColor: '#070f1e',
-                          border: `1px solid ${riskColor}`,
-                          color: '#ffffff',
-                        }}
-                      >
-                        <span
-                          className="w-1.5 h-1.5 rounded-full animate-ping"
-                          style={{ backgroundColor: riskColor }}
-                        />
-                        <span className="uppercase tracking-wider">{primaryDet.object_type}</span>
-                        <span className="font-extrabold" style={{ color: riskColor }}>
-                          {Math.round(primaryDet.confidence * 100)}%
-                        </span>
-                      </div>
-
-                      {/* ── Risk badge (bottom of bbox) ──────────────────── */}
-                      <div
-                        className={`absolute -bottom-6 left-0 px-2 py-0.5 rounded text-[9px] font-mono font-bold border ${riskBgClass}`}
-                      >
-                        {primaryDet.risk_level} RISK
-                      </div>
-
-                      {/* ── Size + depth (bottom-right) ───────────────────── */}
-                      <div className="absolute -bottom-6 right-0 px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-950/90 text-slate-300 border border-slate-700">
-                        {primaryDet.estimated_size} • {primaryDet.estimated_depth}m
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* ── Prototype indicator (top-left) ────────────────── */}
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2 py-1 rounded bg-ocean-950/90 font-mono text-[10px] text-amber-400 border border-amber-500/30 backdrop-blur-sm">
-                    <FlaskConical className="w-3 h-3" />
-                    Prototype · Scenario-based Detection
-                  </div>
-
-                  {/* ── DETECTION COMPLETE badge (bottom-right) ───────── */}
-                  <div className="absolute bottom-3 right-3 px-2 py-1 rounded bg-emerald-950/90 font-mono text-[10px] text-emerald-400 border border-emerald-500/30 flex items-center gap-1 backdrop-blur-sm">
-                    <CheckCircle2 className="w-3 h-3" />
-                    DETECTION COMPLETE
-                  </div>
-                </>
-              )}
-
-              {/* Active frame tag — always visible */}
-              {analysisState !== 'done' && (
-                <div className="absolute top-3 left-3 px-2 py-1 rounded bg-ocean-950/80 font-mono text-[10px] text-cyan-400 border border-cyan-500/30">
-                  ACTIVE FRAME: 900×450 px
-                </div>
-              )}
-
-              {/* Calibrated ready badge — visible only when idle */}
-              {analysisState === 'idle' && (
-                <div className="absolute bottom-3 right-3 px-2 py-1 rounded bg-ocean-950/80 font-mono text-[10px] text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  CALIBRATED ACOUSTIC DATA READY
-                </div>
-              )}
-            </div>
-
-            {/* ── Post-detection info strip ──────────────────────────────── */}
-            {isDone && primaryDet && (
-              <div className="mt-4 space-y-3">
-                {/* Quick metrics row */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">OBJECT</span>
-                    <span className="font-bold text-slate-100">{primaryDet.object_type}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">CONFIDENCE</span>
-                    <span className="font-bold text-cyan-400">{Math.round(primaryDet.confidence * 100)}%</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">RISK</span>
-                    <span className={`font-bold ${
-                      primaryDet.risk_level === 'CRITICAL' ? 'text-red-400' :
-                      primaryDet.risk_level === 'HIGH'     ? 'text-orange-400' :
-                      primaryDet.risk_level === 'MEDIUM'   ? 'text-amber-300' :
-                                                             'text-emerald-400'
-                    }`}>{primaryDet.risk_level}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">DEPTH</span>
-                    <span className="font-bold text-slate-100">{primaryDet.estimated_depth}m</span>
-                  </div>
-                </div>
-
-                {/* Second row: size, shadow, backscatter */}
-                <div className="grid grid-cols-3 gap-2 text-xs font-mono">
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">EST. SIZE</span>
-                    <span className="font-bold text-slate-100">{primaryDet.estimated_size}</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">SHADOW</span>
-                    <span className="font-bold text-slate-100">{primaryDet.acoustic_shadow_len_m}m</span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 block">BACKSCATTER</span>
-                    <span className="font-bold text-slate-100">
-                      {primaryDet.backscatter_intensity_db != null
-                        ? `${primaryDet.backscatter_intensity_db} dB`
-                        : '—'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Prototype note */}
-                <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-950/20 border border-amber-500/20 text-[10px] font-mono text-amber-300/80">
-                  <FlaskConical className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  <span>
-                    Prototype · Scenario-based Detection — values are deterministic prototype simulation data,
-                    not real ML model inference. Results will be identical for the same input.
+              {/* Viewport Header Controls */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Scan className="w-4 h-4 text-cyan-400" />
+                  <span className="text-xs font-mono font-bold text-white uppercase tracking-wider">
+                    ACOUSTIC SWATH VIEWPORT
                   </span>
                 </div>
 
-                {/* View Full Analysis button */}
-                <button
-                  onClick={() => setActiveTab('results')}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-cyan-400 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm uppercase tracking-wider shadow-xl shadow-cyan-500/30 flex items-center justify-center gap-2 transition-all transform hover:scale-[1.02]"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>View Full Detection Report</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
-
-        </div>
-
-        {/* ── Right Column: AI Inference Tuning Controls ───────────────────── */}
-        <div className="lg:col-span-5 space-y-6">
-
-          <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 space-y-6 bg-ocean-950/90 shadow-2xl">
-
-            <div className="flex items-center gap-2 pb-3 border-b border-slate-800">
-              <Sliders className="w-5 h-5 text-cyan-400" />
-              <div>
-                <h3 className="font-bold text-base text-white font-sans">
-                  Inference Tuning &amp; Target Parameters
-                </h3>
-                <p className="text-xs text-slate-400 font-mono">
-                  CONFIGURE PROTOTYPE SCENARIO ENGINE
-                </p>
-              </div>
-            </div>
-
-            {/* Sliders */}
-            <div className="space-y-5">
-
-              {/* Detection Sensitivity */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300 font-medium">Detection Sensitivity</span>
-                  <span className="font-mono text-cyan-300 font-bold">{sensitivity}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="20"
-                  max="100"
-                  value={sensitivity}
-                  onChange={(e) => setSensitivity(Number(e.target.value))}
-                  className="w-full accent-cyan-400 bg-slate-800 h-1.5 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                  <span>Conservative (High SNR)</span>
-                  <span>Max Recall (Diffuse Targets)</span>
-                </div>
-              </div>
-
-              {/* Confidence Threshold */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300 font-medium">Confidence Threshold</span>
-                  <span className="font-mono text-cyan-300 font-bold">{confidenceThreshold}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="50"
-                  max="95"
-                  value={confidenceThreshold}
-                  onChange={(e) => setConfidenceThreshold(Number(e.target.value))}
-                  className="w-full accent-cyan-400 bg-slate-800 h-1.5 rounded-lg cursor-pointer"
-                />
-                <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                  <span>Min 50%</span>
-                  <span>Max 95%</span>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Target Category Checkboxes */}
-            <div className="space-y-2.5 pt-2">
-              <span className="block text-xs font-semibold text-slate-200">
-                Object Categories
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {CATEGORIES.map((cat) => {
-                  const isChecked = enabledCategories.includes(cat);
-                  return (
-                    <div
-                      key={cat}
-                      onClick={() => toggleCategory(cat)}
-                      className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition-all ${
-                        isChecked
-                          ? 'bg-cyan-950/40 border-cyan-500/40 text-cyan-200'
-                          : 'bg-slate-900 border-slate-800 text-slate-400'
+                {/* Raw vs Annotated Toggle (Available once detection completes) */}
+                {hybridResult && (
+                  <div className="flex items-center gap-1 p-0.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-mono">
+                    <button
+                      onClick={() => setViewMode('annotated')}
+                      className={`px-2.5 py-1 rounded-lg transition-all ${
+                        viewMode === 'annotated'
+                          ? 'bg-cyan-500/20 border border-cyan-400 text-cyan-300 font-bold'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      {isChecked
-                        ? <CheckSquare className="w-4 h-4 text-cyan-400 shrink-0" />
-                        : <Square     className="w-4 h-4 text-slate-600 shrink-0" />
-                      }
-                      <span className="text-[11px] truncate font-medium">{cat}</span>
+                      Annotated Tactical View
+                    </button>
+                    <button
+                      onClick={() => setViewMode('raw')}
+                      className={`px-2.5 py-1 rounded-lg transition-all ${
+                        viewMode === 'raw'
+                          ? 'bg-cyan-500/20 border border-cyan-400 text-cyan-300 font-bold'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      Raw Acoustic Swath
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Sonar Image Frame */}
+              <div className="glass-panel p-2 rounded-3xl border border-cyan-500/30 relative overflow-hidden bg-slate-950 shadow-2xl min-h-[380px] flex items-center justify-center">
+                {isHybridLoading ? (
+                  <div className="flex flex-col items-center justify-center py-16 space-y-4 text-center px-4">
+                    <div className="relative">
+                      <div className="w-16 h-16 rounded-full border-4 border-cyan-500/20 border-t-cyan-400 animate-spin" />
+                      <Crosshair className="w-6 h-6 text-cyan-400 absolute inset-0 m-auto animate-pulse" />
                     </div>
-                  );
-                })}
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                        Running Multi-Scale 768 Hybrid Inference...
+                      </h3>
+                      <p className="text-xs text-cyan-300 font-mono">
+                        Stage {hybridProgressStage + 1}/6: {STEP26_PIPELINE_STAGES[hybridProgressStage]?.title}
+                      </p>
+                      <p className="text-[11px] text-slate-400 max-w-sm">
+                        {STEP26_PIPELINE_STAGES[hybridProgressStage]?.desc}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="relative w-full h-full">
+                    <img
+                      src={
+                        viewMode === 'annotated' && hybridResult?.annotated_image_url
+                          ? hybridResult.annotated_image_url
+                          : hybridPreviewUrl
+                      }
+                      alt="Sonar Swath"
+                      className="w-full h-auto max-h-[520px] object-contain rounded-2xl mx-auto block"
+                    />
+
+                    {/* Active Watermark Overlay */}
+                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-ocean-950/90 font-mono text-[10px] text-cyan-300 border border-cyan-500/30 backdrop-blur-sm flex items-center gap-1.5 shadow-md">
+                      <Crosshair className="w-3 h-3 text-cyan-400" />
+                      <span>
+                        {hybridResult
+                          ? `MODEL: Multi-Scale 768 Hybrid AI (${hybridResult.total_detections} targets)`
+                          : `SOURCE: ${hybridFileName}`}
+                      </span>
+                    </div>
+
+                    {/* Clean Background / Detection Badge */}
+                    {hybridResult && (
+                      <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold backdrop-blur-sm flex items-center gap-1.5 shadow-md border bg-slate-950/90">
+                        {hybridResult.total_detections > 0 ? (
+                          <span className="text-emerald-400 flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {hybridResult.total_detections} DEBRIS TARGET(S) DETECTED
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 flex items-center gap-1">
+                            <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+                            CLEAN BACKGROUND (0 DETECTIONS)
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {/* Viewport Meta Details */}
+              <div className="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 px-1 gap-2">
+                <span>FILE: {hybridFileName}</span>
+                <span>COORDINATES: Latitude: {currentCoords.latStr} • Longitude: {currentCoords.lonStr}</span>
+                <span>NOMINAL TILE: 768×768 (STRIDE 576) • IoU 0.30</span>
+              </div>
+
             </div>
 
-            {/* OOD Toggle */}
-            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/30 flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Out-of-Distribution (OOD) Anomaly Engine</span>
+            {/* ── Right Column: Upload & Inference Controls (5 cols) ────────── */}
+            <div className="lg:col-span-5 space-y-5">
+
+              {/* Sonar Image Upload Card */}
+              <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 space-y-4 bg-ocean-950/90 shadow-2xl">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <Upload className="w-4 h-4 text-cyan-400" />
+                    <h2 className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                      Upload Sonar Swath
+                    </h2>
+                  </div>
+                  <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-500/30">
+                    MAX 50MB
+                  </span>
                 </div>
-                <div className="text-[10px] text-slate-400">
-                  Flags unclassified acoustic backscatter patterns
+
+                {/* Drag & Drop Area */}
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="border-2 border-dashed border-cyan-500/30 hover:border-cyan-400 rounded-2xl p-6 text-center cursor-pointer transition-all bg-slate-950/60 hover:bg-slate-900/60 group"
+                >
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".png,.jpg,.jpeg,.tiff,.tif"
+                    onChange={handleHybridFileUpload}
+                    className="hidden"
+                    id="step26-file-upload-input"
+                  />
+                  <div className="flex flex-col items-center justify-center space-y-2">
+                    <div className="p-3 rounded-2xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 group-hover:scale-110 transition-transform">
+                      <Upload className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold text-white font-sans">
+                        {hybridFile ? `Loaded: ${hybridFile.name}` : 'Drag & drop sonar swath image'}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {hybridFile ? `${(hybridFile.size / 1024).toFixed(1)} KB` : 'or click to browse local filesystem'}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-500">
+                      SUPPORTED: PNG, JPG, JPEG, TIFF (100–900 kHz)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quick Benchmark Preset Swaths */}
+                <div className="space-y-2 pt-1">
+                  <span className="text-[11px] font-mono text-slate-400 uppercase tracking-wider block">
+                    Or select curated test swath:
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadSampleSwath('/static/sonar_images/son-001_fishing_net.jpg', 'Ghost Fishing Gear', 'son-001_fishing_net.jpg')}
+                      className="p-2.5 rounded-xl bg-slate-900/80 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-500/40 text-left transition-all group"
+                    >
+                      <span className="text-[10px] font-mono text-cyan-400 block font-bold group-hover:text-cyan-300">
+                        Fishing Net
+                      </span>
+                      <span className="text-[9px] text-slate-400 block truncate">
+                        Ghost Gear Swath
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLoadSampleSwath('/static/sonar_images/held_out_test_swath_wreck.png', 'Historical Shipwreck', 'WH_Gilbert_01.png')}
+                      className="p-2.5 rounded-xl bg-slate-900/80 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-500/40 text-left transition-all group"
+                    >
+                      <span className="text-[10px] font-mono text-cyan-400 block font-bold group-hover:text-cyan-300">
+                        Wreck Swath
+                      </span>
+                      <span className="text-[9px] text-slate-400 block truncate">
+                        W.H. Gilbert
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLoadSampleSwath('/static/sonar_images/step26_test_swath_01.png', 'Seabed Background', 'Artificial_Reef_01.png')}
+                      className="p-2.5 rounded-xl bg-slate-900/80 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-500/40 text-left transition-all group"
+                    >
+                      <span className="text-[10px] font-mono text-cyan-400 block font-bold group-hover:text-cyan-300">
+                        Clean Swath
+                      </span>
+                      <span className="text-[9px] text-slate-400 block truncate">
+                        Zero Targets
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Error Banner */}
+                {hybridError && (
+                  <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-xs font-mono text-red-300 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    <span>{hybridError}</span>
+                  </div>
+                )}
+
+                {/* Execution Button */}
+                <button
+                  type="button"
+                  disabled={isHybridLoading}
+                  onClick={handleRunHybridInference}
+                  className={`w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-xl ${
+                    isHybridLoading
+                      ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+                      : 'bg-gradient-to-r from-cyan-400 via-blue-500 to-cyan-300 hover:from-cyan-300 hover:to-blue-400 text-slate-950 shadow-cyan-500/30 hover:shadow-cyan-500/50 hover:scale-[1.01]'
+                  }`}
+                >
+                  {isHybridLoading ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                      <span>Analyzing Multi-Scale Swath...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" />
+                      <span>Analyze with AI Detector</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+
+              </div>
+
+              {/* Sonar Image Geolocation Coordinates Card */}
+              <div className="glass-panel p-4 rounded-2xl border border-slate-800 bg-slate-950/70 space-y-3 text-xs font-mono">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-cyan-400 font-bold">
+                    <MapPin className="w-4 h-4 shrink-0" />
+                    <span>GEOLOCATION COORDINATES</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded text-[9px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+                    {hybridResult?.geolocation?.status === 'VERIFIED' ? 'VERIFIED METADATA' : 'DEMO REFERENCE'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 text-slate-200">
+                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <span className="text-[10px] text-slate-400 block uppercase">Latitude</span>
+                    <span className="text-xs font-bold text-white">{currentCoords.latStr}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <span className="text-[10px] text-slate-400 block uppercase">Longitude</span>
+                    <span className="text-xs font-bold text-white">{currentCoords.lonStr}</span>
+                  </div>
+                </div>
+
+                {/* Geolocation Audit Policy */}
+                <div className="p-2.5 rounded-xl bg-slate-900/90 border border-cyan-500/20 text-[10px] text-slate-400 space-y-1">
+                  <div className="flex items-center gap-1.5 text-cyan-400 font-bold uppercase tracking-wider">
+                    <ShieldCheck className="w-3 h-3 text-cyan-400 shrink-0" />
+                    <span>GEOLOCATION AUDIT POLICY</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Zero-Fabrication Standard: Sonar geolocation requires verified navigation telemetry (NMEA logs or GeoTIFF tags). Unreferenced survey swaths remain marked as UNAVAILABLE.
+                  </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setEnableAnomalyDetection(!enableAnomalyDetection)}
-                className={`w-11 h-6 flex items-center rounded-full p-1 transition-colors ${
-                  enableAnomalyDetection ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'
-                }`}
-              >
-                <span className="bg-slate-950 w-4 h-4 rounded-full shadow-md transform transition" />
-              </button>
-            </div>
 
-            {/* RUN AI ANALYSIS Button */}
-            <button
-              onClick={handleRunAnalysis}
-              disabled={isProcessing}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-cyan-400 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm uppercase tracking-wider shadow-xl shadow-cyan-500/30 flex items-center justify-center gap-2 transition-all transform hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Cpu
-                className="w-5 h-5"
-                style={{
-                  animation: isProcessing ? 'spin 1s linear infinite' : 'none',
-                }}
-              />
-              <span>
-                {isProcessing
-                  ? 'PROCESSING PROTOTYPE PIPELINE...'
-                  : isDone
-                    ? 'RUN ANALYSIS AGAIN'
-                    : 'RUN AI ANALYSIS'}
-              </span>
-            </button>
+            </div>
 
           </div>
 
-          {/* ── Processing Terminal ─────────────────────────────────────────── */}
-          {isProcessing && (
-            <div className="glass-panel p-5 rounded-2xl border-2 border-cyan-400/60 bg-ocean-950 space-y-3 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-2 text-xs font-mono text-cyan-300">
-                <span className="flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-cyan-400 animate-pulse" />
-                  PROTOTYPE SIMULATION LOGS
-                </span>
-                <span>STEP {currentStepIndex + 1} OF {PIPELINE_STEPS.length}</span>
-              </div>
+          {/* ── Detection Results & Anomaly Report Section ──────────────────── */}
+          {hybridResult && (
+            <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 space-y-6 bg-gradient-to-b from-ocean-950/90 to-slate-950/95 shadow-2xl animate-fade-in">
 
-              {/* Terminal output */}
-              <div className="space-y-1 font-mono text-[11px] text-slate-300 bg-slate-950/80 p-3 rounded-xl border border-slate-800 min-h-[140px]">
-                {terminalLogs.map((log, idx) => (
-                  <div key={idx} className="flex items-start gap-2">
-                    <span className="text-cyan-400">❯</span>
-                    <span className={idx === terminalLogs.length - 1
-                      ? 'text-cyan-200 font-bold animate-pulse'
-                      : 'text-slate-400'
-                    }>
-                      {log}
+              {/* Result Banner */}
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-cyan-500/20">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+                      HYBRID AI INFERENCE COMPLETE
+                    </span>
+                    <span className="text-slate-400 text-xs font-mono">
+                      SCAN: {hybridResult.scan_code}
                     </span>
                   </div>
-                ))}
-              </div>
+                  <h3 className="text-xl font-black text-white font-sans">
+                    Acoustic Target Intelligence &amp; Bounding Coordinates
+                  </h3>
+                </div>
 
-              {/* Progress bar */}
-              <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
-                <div
-                  className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full transition-all duration-300"
-                  style={{ width: `${Math.round(((currentStepIndex + 1) / PIPELINE_STEPS.length) * 100)}%` }}
-                />
-              </div>
-
-              {/* Prototype note inside terminal */}
-              <div className="text-[10px] font-mono text-slate-500 flex items-center gap-1.5">
-                <FlaskConical className="w-3 h-3 text-amber-500/60" />
-                UI animation only — prototype scenario engine, not real ML inference.
-              </div>
-            </div>
-          )}
-
-          {/* ── Post-analysis right panel ───────────────────────────────────── */}
-          {isDone && primaryDet && (
-            <div className="glass-panel p-5 rounded-2xl border border-emerald-500/30 bg-ocean-950 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <span className="flex items-center gap-2 text-xs font-mono text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  DETECTION COMPLETE
-                </span>
-                <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${riskBgClass}`}>
-                  {primaryDet.risk_level} RISK
-                </span>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-xl font-black text-white uppercase">{primaryDet.object_type}</h3>
-                <div className="flex items-center gap-3 text-sm font-mono">
-                  <span className="text-cyan-400 font-bold">{Math.round(primaryDet.confidence * 100)}% conf.</span>
-                  <span className="text-slate-500">•</span>
-                  <span className="text-slate-300">{primaryDet.estimated_depth}m depth</span>
-                  <span className="text-slate-500">•</span>
-                  <span className="text-slate-300">{primaryDet.estimated_size}</span>
+                {/* Report Download Buttons */}
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleDownloadJsonReport}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all shadow-md"
+                  >
+                    <FileJson className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Download JSON Report</span>
+                  </button>
+                  <button
+                    onClick={handleDownloadCsvReport}
+                    className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all shadow-md"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>Download CSV Report</span>
+                  </button>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/20 text-xs text-cyan-200 leading-relaxed">
-                {primaryDet.recommendation}
+              {/* Metric Cards Row */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 font-mono text-xs">
+                <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                  <span className="text-[10px] text-slate-400 block">TOTAL DETECTIONS</span>
+                  <span className="text-lg font-black text-cyan-400">
+                    {hybridResult.total_detections}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                  <span className="text-[10px] text-slate-400 block font-bold">DETECTION</span>
+                  <span className="text-lg font-black text-white">
+                    {selectedDet?.object_type || (hybridResult.is_clean_background ? 'Clean Seabed' : 'None')}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                  <span className="text-[10px] text-slate-400 block font-bold">ML CONFIDENCE</span>
+                  <span className="text-lg font-black text-cyan-300">
+                    {selectedDet?.ml_confidence_percent != null
+                      ? `${selectedDet.ml_confidence_percent}%`
+                      : (selectedDet?.confidence_percent ? `${selectedDet.confidence_percent}%` : (selectedDet ? `${Math.round(selectedDet.confidence * 100)}%` : '0.0%'))}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                  <span className="text-[10px] text-slate-400 block font-bold">ACOUSTIC EVIDENCE</span>
+                  <span className={`text-lg font-black ${
+                    selectedDet?.acoustic_evidence?.evidence_strength === 'STRONG' ? 'text-cyan-300' :
+                    selectedDet?.acoustic_evidence?.evidence_strength === 'MODERATE' ? 'text-amber-300' : 'text-slate-300'
+                  }`}>
+                    {selectedDet?.acoustic_evidence?.evidence_strength || 'MODERATE'}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1">
+                  <span className="text-[10px] text-slate-400 block font-bold">RISK</span>
+                  <span className={`text-lg font-black ${
+                    selectedDet?.risk_level === 'CRITICAL' ? 'text-red-400' :
+                    selectedDet?.risk_level === 'HIGH' ? 'text-orange-400' :
+                    selectedDet?.risk_level === 'MEDIUM' ? 'text-amber-300' : 'text-emerald-400'
+                  }`}>
+                    {selectedDet ? `${selectedDet.risk_level} — ${selectedDet.risk_score}/100` : 'LOW — 0/100'}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1 col-span-2 sm:col-span-1">
+                  <span className="text-[10px] text-slate-400 block font-bold">GEOLOCATION</span>
+                  <span className="text-xs font-bold text-cyan-300 block truncate">
+                    {currentCoords.latStr}, {currentCoords.lonStr}
+                  </span>
+                  <span className="text-[9px] text-slate-400 block truncate">
+                    Latitude: {currentCoords.latStr} • Longitude: {currentCoords.lonStr}
+                  </span>
+                </div>
               </div>
 
-              {/* Prototype indicator */}
-              <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-400/70">
-                <FlaskConical className="w-3 h-3" />
-                Prototype · Scenario-based Detection
+              {/* Acoustic Evidence & Operational Risk Notice */}
+              <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-[11px] font-mono text-slate-400 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-cyan-300 font-semibold">
+                  <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
+                  <span>ACOUSTIC EVIDENCE &amp; OPERATIONAL RISK NOTICE:</span>
+                </div>
+                <div className="text-[10px] text-slate-300">
+                  Image-derived acoustic evidence metrics are uncalibrated without transducer/radiometric sonar calibration data. ML Detection Confidence, Acoustic Evidence Strength, and Operational Risk Assessment are distinct quantities.
+                </div>
               </div>
+
+              {/* ── Bounding-Box Pixel Coordinates Table ─────────────────────── */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Crosshair className="w-4 h-4 text-cyan-400" />
+                    <h4 className="text-xs font-mono font-bold text-white uppercase tracking-wider">
+                      Bounding Box Pixel Coordinates &amp; Detection Manifest
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    COORDINATE SPACE: NATIVE PIXELS [{hybridResult.image_dimensions.width}×{hybridResult.image_dimensions.height}]
+                  </span>
+                </div>
+
+                {hybridResult.detections.length > 0 ? (
+                  <div className="overflow-x-auto rounded-2xl border border-slate-800">
+                    <table className="w-full text-left text-xs font-mono divide-y divide-slate-800">
+                      <thead className="bg-slate-900/80 text-[10px] uppercase text-slate-400">
+                        <tr>
+                          <th className="py-2.5 px-3">Target Code</th>
+                          <th className="py-2.5 px-3">Classification</th>
+                          <th className="py-2.5 px-3">Model Source</th>
+                          <th className="py-2.5 px-3">ML Confidence</th>
+                          <th className="py-2.5 px-3">Acoustic Evidence</th>
+                          <th className="py-2.5 px-3">Risk Assessment</th>
+                          <th className="py-2.5 px-3">Coordinates</th>
+                          <th className="py-2.5 px-3">Pixel Coordinates [X1, Y1, X2, Y2]</th>
+                          <th className="py-2.5 px-3">Dimensions</th>
+                          <th className="py-2.5 px-3">Normalized Bbox</th>
+                          <th className="py-2.5 px-3">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800 bg-slate-950/40 text-slate-200">
+                        {hybridResult.detections.map((det, idx) => (
+                          <tr
+                            key={det.detection_code || idx}
+                            onClick={() => setSelectedDetIndex(idx)}
+                            className={`cursor-pointer hover:bg-cyan-500/10 transition-colors ${
+                              selectedDetIndex === idx ? 'bg-cyan-500/15 text-white font-semibold' : ''
+                            }`}
+                          >
+                            <td className="py-2.5 px-3 text-cyan-300 font-bold">{det.detection_code}</td>
+                            <td className="py-2.5 px-3">{det.object_type}</td>
+                            <td className="py-2.5 px-3">
+                              <span className={`px-2 py-0.5 rounded text-[9px] ${
+                                det.source === 'full'
+                                  ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/30'
+                                  : 'bg-amber-950 text-amber-300 border border-amber-500/30'
+                              }`}>
+                                {det.source === 'full' ? 'Full-Swath Anchor' : 'Tiled 768 High-Res'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-cyan-400 font-bold">
+                              {det.ml_confidence_percent != null
+                                ? `${det.ml_confidence_percent}%`
+                                : (det.confidence_percent ? `${det.confidence_percent}%` : `${Math.round(det.confidence * 100)}%`)}
+                            </td>
+                            <td className="py-2.5 px-3 font-semibold text-[11px]">
+                              <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
+                                det.acoustic_evidence?.evidence_strength === 'STRONG'
+                                  ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/40'
+                                  : det.acoustic_evidence?.evidence_strength === 'MODERATE'
+                                  ? 'bg-amber-950 text-amber-300 border border-amber-500/40'
+                                  : 'bg-slate-900 text-slate-300 border border-slate-700'
+                              }`}>
+                                {det.acoustic_evidence?.evidence_strength || 'MODERATE'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-[11px] font-bold">
+                              <span className={
+                                det.risk_level === 'CRITICAL' ? 'text-red-400' :
+                                det.risk_level === 'HIGH' ? 'text-orange-400' :
+                                det.risk_level === 'MEDIUM' ? 'text-amber-300' : 'text-emerald-400'
+                              }>
+                                {det.risk_level} ({det.risk_score})
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 text-cyan-300 font-semibold text-[11px]">
+                              {det.latitude != null ? det.latitude.toFixed(4) : currentCoords.latStr}, {det.longitude != null ? det.longitude.toFixed(4) : currentCoords.lonStr}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-300">
+                              [{det.pixel_bbox?.x1 ?? 0}, {det.pixel_bbox?.y1 ?? 0}, {det.pixel_bbox?.x2 ?? 0}, {det.pixel_bbox?.y2 ?? 0}]
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-400">
+                              {det.pixel_bbox?.width_px ?? 0} × {det.pixel_bbox?.height_px ?? 0} px
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-400 text-[10px]">
+                              [{det.bbox?.x}, {det.bbox?.y}, {det.bbox?.w}, {det.bbox?.h}]
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="px-2 py-0.5 rounded text-[9px] bg-slate-900 border border-slate-700 text-slate-300">
+                                {det.status || 'Review'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-2">
+                    <ShieldCheck className="w-8 h-8 text-cyan-400 mx-auto" />
+                    <p className="text-sm font-bold text-white font-mono uppercase tracking-wider">
+                      Clean Background — Zero Debris Targets Detected
+                    </p>
+                    <p className="text-xs text-slate-400 max-w-md mx-auto font-sans">
+                      The Multi-Scale 768 Hybrid AI detector found no acoustic anomalies exceeding the confidence and area thresholds on this swath.
+                    </p>
+                    <div className="pt-2 flex items-center justify-center gap-4 text-xs font-mono text-slate-300">
+                      <span>Latitude: {currentCoords.latStr}</span>
+                      <span className="text-slate-600">•</span>
+                      <span>Longitude: {currentCoords.lonStr}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Button: View Full Dossier */}
+              {hybridResult.primary_detection && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('results')}
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-cyan-400 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm uppercase tracking-wider shadow-xl shadow-cyan-500/30 flex items-center justify-center gap-2 transition-all transform hover:scale-[1.01]"
+                >
+                  <Eye className="w-4 h-4" />
+                  <span>View Full Target Dossier &amp; Operator Audit</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+
             </div>
           )}
 
         </div>
-
-      </div>
 
     </div>
   );

@@ -54,8 +54,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-50 bg-ocean-950/90 backdrop-blur-md border-b border-cyan-500/20 shadow-2xl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <header className="no-print sticky top-0 z-50 bg-ocean-950/90 backdrop-blur-md border-b border-cyan-500/20 shadow-2xl w-full">
+      <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         <div className="flex items-center justify-between h-16">
           
           {/* Brand Logo & Telemetry Indicator */}
@@ -115,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Right Action Bar */}
           <div className="flex items-center gap-2.5">
-            {/* Demo Quick Access Button */}
+            {/* SIH Judge Demo Button */}
             <button
               onClick={onStartJudgeTour}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-orange-400 transition-all transform hover:scale-105 cursor-pointer"

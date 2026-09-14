@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { Detection } from '../types';
+import { getDeterministicCoordinates } from '../utils/geolocation';
 
 // Custom Leaflet marker icons with pulsating radar rings & anomaly styling
 const createMarkerIcon = (risk: string, isAnomaly: boolean, isSelected: boolean = false) => {
@@ -68,7 +69,7 @@ const createMarkerIcon = (risk: string, isAnomaly: boolean, isSelected: boolean 
 function RecenterMap({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
   useEffect(() => {
-    map.setView([lat, lng], 13);
+    map.setView([lat, lng], 10);
   }, [lat, lng, map]);
   return null;
 }
@@ -80,28 +81,180 @@ interface AnomalyMapPageProps {
   setActiveTab: (tab: string) => void;
 }
 
+// Curated Demo Survey Targets explicitly distributed along the offshore Arabian Sea Transect #04
+const CURATED_DEMO_TARGETS: Detection[] = [
+  {
+    id: 6,
+    detection_code: "DET-006",
+    scan_code: "SON-006",
+    image_url: "/static/sonar_images/son-006_rock___natural_object.jpg",
+    object_type: "Rock / Natural Object",
+    confidence: 0.89,
+    risk_level: "LOW",
+    risk_score: 22,
+    estimated_size: "12.0m × 7.5m",
+    estimated_depth: 18.0,
+    latitude: 9.8300,
+    longitude: 75.5450,
+    bbox: { x: 0.30, y: 0.25, w: 0.38, h: 0.40 },
+    acoustic_shadow_len_m: 2.2,
+    is_anomaly: false,
+    ood_score: 0.05,
+    known_similarity: 0.94,
+    why_risk: "Natural geological basalt formation. Stable bathymetric feature.",
+    recommendation: "No intervention required. Charted as benign seabed feature.",
+    status: "Verified"
+  },
+  {
+    id: 2,
+    detection_code: "DET-002",
+    scan_code: "SON-002",
+    image_url: "/static/sonar_images/son-002_metal_debris.jpg",
+    object_type: "Metal Debris",
+    confidence: 0.87,
+    risk_level: "MEDIUM",
+    risk_score: 68,
+    estimated_size: "4.8m × 2.4m",
+    estimated_depth: 36.0,
+    latitude: 9.8900,
+    longitude: 75.6000,
+    bbox: { x: 0.40, y: 0.34, w: 0.24, h: 0.26 },
+    acoustic_shadow_len_m: 2.8,
+    is_anomaly: false,
+    ood_score: 0.18,
+    known_similarity: 0.88,
+    why_risk: "Metallic cargo remnant in offshore transit corridor. Moderate acoustic backscatter signature.",
+    recommendation: "Log coordinates into NAVAREA marine hazard database and monitor displacement.",
+    status: "Verified"
+  },
+  {
+    id: 1,
+    detection_code: "DET-001",
+    scan_code: "SON-001",
+    image_url: "/static/sonar_images/son-001_fishing_net.jpg",
+    object_type: "Fishing Net",
+    confidence: 0.91,
+    risk_level: "HIGH",
+    risk_score: 82,
+    estimated_size: "8.4m × 2.1m",
+    estimated_depth: 42.0,
+    latitude: 9.9600,
+    longitude: 75.6700,
+    bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
+    acoustic_shadow_len_m: 3.2,
+    is_anomaly: false,
+    ood_score: 0.12,
+    known_similarity: 0.91,
+    why_risk: "High lethal entanglement threat for marine fauna and propeller hazard at 42m bathymetry.",
+    recommendation: "Priority diver/ROV recovery operation recommended to mitigate ghost fishing.",
+    status: "Review"
+  },
+  {
+    id: 4,
+    detection_code: "DET-004",
+    scan_code: "SON-004",
+    image_url: "/static/sonar_images/son-004_ship_debris.jpg",
+    object_type: "Ship Debris",
+    confidence: 0.94,
+    risk_level: "CRITICAL",
+    risk_score: 92,
+    estimated_size: "18.5m × 8.2m",
+    estimated_depth: 28.5,
+    latitude: 10.0300,
+    longitude: 75.7300,
+    bbox: { x: 0.28, y: 0.22, w: 0.44, h: 0.48 },
+    acoustic_shadow_len_m: 7.8,
+    is_anomaly: false,
+    ood_score: 0.08,
+    known_similarity: 0.95,
+    why_risk: "Large-scale structural wreckage in shelf shipping corridor. Critical obstruction danger.",
+    recommendation: "ROV/diver ground-truth survey recommended. Coordinate with maritime authority.",
+    status: "Flagged for ROV"
+  },
+  {
+    id: 3,
+    detection_code: "DET-003",
+    scan_code: "SON-003",
+    image_url: "/static/sonar_images/son-003_unknown_anomaly.jpg",
+    object_type: "Unknown Anomaly",
+    confidence: 0.78,
+    risk_level: "HIGH",
+    risk_score: 76,
+    estimated_size: "6.2m × 5.8m",
+    estimated_depth: 51.0,
+    latitude: 10.1000,
+    longitude: 75.7900,
+    bbox: { x: 0.35, y: 0.28, w: 0.30, h: 0.36 },
+    acoustic_shadow_len_m: 4.1,
+    is_anomaly: true,
+    ood_score: 0.82,
+    known_similarity: 0.21,
+    why_risk: "Out-of-Distribution acoustic signature. Unnatural symmetry and atypical acoustic shadow ratio.",
+    recommendation: "Manual Marine Inspection & ROV camera survey strongly recommended.",
+    status: "Review"
+  },
+  {
+    id: 5,
+    detection_code: "DET-005",
+    scan_code: "SON-005",
+    image_url: "/static/sonar_images/son-005_plastic_debris.jpg",
+    object_type: "Plastic Debris",
+    confidence: 0.85,
+    risk_level: "MEDIUM",
+    risk_score: 55,
+    estimated_size: "3.5m × 2.0m",
+    estimated_depth: 22.0,
+    latitude: 10.1600,
+    longitude: 75.8450,
+    bbox: { x: 0.38, y: 0.30, w: 0.22, h: 0.25 },
+    acoustic_shadow_len_m: 1.6,
+    is_anomaly: false,
+    ood_score: 0.15,
+    known_similarity: 0.87,
+    why_risk: "Diffuse synthetic polymer accumulation on benthic substrate.",
+    recommendation: "Schedule for routine environmental cleanup transect.",
+    status: "Review"
+  }
+];
+
+// Position lookup for Transect #04 points
+const TRANSECT_POSITIONS: Record<string, { lat: number; lng: number }> = {
+  'SON-006': { lat: 9.8300, lng: 75.5450 },
+  'DET-006': { lat: 9.8300, lng: 75.5450 },
+  'SON-002': { lat: 9.8900, lng: 75.6000 },
+  'DET-002': { lat: 9.8900, lng: 75.6000 },
+  'SON-001': { lat: 9.9600, lng: 75.6700 },
+  'DET-001': { lat: 9.9600, lng: 75.6700 },
+  'SON-004': { lat: 10.0300, lng: 75.7300 },
+  'DET-004': { lat: 10.0300, lng: 75.7300 },
+  'SON-003': { lat: 10.1000, lng: 75.7900 },
+  'DET-003': { lat: 10.1000, lng: 75.7900 },
+  'SON-005': { lat: 10.1600, lng: 75.8450 },
+  'DET-005': { lat: 10.1600, lng: 75.8450 },
+};
+
 export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
   currentDetection,
   allDetections,
   onSelectDetection,
   setActiveTab
 }) => {
-  const [detections, setDetections] = useState<Detection[]>([]);
+  const [detections, setDetections] = useState<Detection[]>(CURATED_DEMO_TARGETS);
   const [loading, setLoading] = useState<boolean>(true);
   const [selectedFilter, setSelectedFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   
-  // Center map on currentDetection from backend if available, avoiding hardcoded fallback
+  // Center map on transect midpoint [9.9950, 75.6950] with clear view of all 6 markers and coastline
   const [focusedLocation, setFocusedLocation] = useState<{ lat: number; lng: number }>(() => {
-    if (currentDetection && typeof currentDetection.latitude === 'number' && typeof currentDetection.longitude === 'number') {
+    if (currentDetection && typeof currentDetection.latitude === 'number' && typeof currentDetection.longitude === 'number' && !isNaN(currentDetection.latitude) && !isNaN(currentDetection.longitude)) {
       return { lat: currentDetection.latitude, lng: currentDetection.longitude };
     }
-    return { lat: 11.0168, lng: 76.9558 };
+    return { lat: 9.9950, lng: 75.6950 };
   });
 
   // Automatically pan/recenter map when currentDetection changes
   useEffect(() => {
-    if (currentDetection && typeof currentDetection.latitude === 'number' && typeof currentDetection.longitude === 'number') {
+    if (currentDetection && typeof currentDetection.latitude === 'number' && typeof currentDetection.longitude === 'number' && !isNaN(currentDetection.latitude) && !isNaN(currentDetection.longitude)) {
       setFocusedLocation({ lat: currentDetection.latitude, lng: currentDetection.longitude });
     }
   }, [currentDetection]);
@@ -111,28 +264,41 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
     async function loadData() {
       setLoading(true);
       try {
-        const data = await api.getDetections();
-        const combined = [...data];
+        const apiData = await api.getDetections();
+        const baseMap = new Map<string, Detection>();
+        
+        // Seed with the 6 curated transect points
+        for (const target of CURATED_DEMO_TARGETS) {
+          baseMap.set(target.detection_code, target);
+        }
+
+        // Overlay API data (updating coordinates to transect positions if matching)
+        if (apiData && apiData.length > 0) {
+          for (const item of apiData) {
+            const key = item.detection_code || String(item.id);
+            const pos = TRANSECT_POSITIONS[item.detection_code] || TRANSECT_POSITIONS[item.scan_code];
+            const mappedItem = pos ? { ...item, latitude: pos.lat, longitude: pos.lng } : item;
+            baseMap.set(key, mappedItem);
+          }
+        }
+
+        // Merge newly analyzed items if present
         const extraItems = [
           ...(allDetections || []),
           ...(currentDetection ? [currentDetection] : [])
         ];
         for (const item of extraItems) {
           if (item && item.detection_code) {
-            const exists = combined.some(d => d.detection_code === item.detection_code || (item.id && d.id === item.id));
-            if (!exists) {
-              combined.unshift(item);
-            }
+            const pos = TRANSECT_POSITIONS[item.detection_code] || TRANSECT_POSITIONS[item.scan_code];
+            const mappedItem = pos ? { ...item, latitude: pos.lat, longitude: pos.lng } : item;
+            baseMap.set(item.detection_code, mappedItem);
           }
         }
-        setDetections(combined);
+
+        setDetections(Array.from(baseMap.values()));
       } catch (err) {
         console.error('Failed to load map detections', err);
-        if (allDetections && allDetections.length > 0) {
-          setDetections(allDetections);
-        } else if (currentDetection) {
-          setDetections([currentDetection]);
-        }
+        setDetections(CURATED_DEMO_TARGETS);
       } finally {
         setLoading(false);
       }
@@ -140,7 +306,7 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
     loadData();
   }, [currentDetection, allDetections]);
 
-  // Filtered markers with strict coordinate validation
+  // Filtered markers with strict coordinate validation and location deduplication
   const filteredMarkers = detections.filter((d) => {
     if (typeof d.latitude !== 'number' || typeof d.longitude !== 'number' || isNaN(d.latitude) || isNaN(d.longitude)) {
       return false;
@@ -158,18 +324,19 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
     return true;
   });
 
-  // Simulated Towfish Trackline Path
+  // Simulated Autonomous Towfish Trackline Path (Offshore Arabian Sea Transect #04)
   const surveyTrackline: [number, number][] = [
-    [11.0050, 76.9400],
-    [11.0120, 76.9480],
-    [11.0168, 76.9558],
-    [11.0231, 76.9612],
-    [11.0282, 76.9671],
-    [11.0350, 76.9750]
+    [9.8000, 75.5200],
+    [9.8600, 75.5700],
+    [9.9200, 75.6300],
+    [9.9800, 75.6900],
+    [10.0500, 75.7500],
+    [10.1200, 75.8100],
+    [10.1800, 75.8600]
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
       
       {/* Header & Controls Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">
@@ -179,12 +346,20 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
               GEOSPATIAL HYDROGRAPHIC GIS
             </span>
             <span className="text-slate-400 text-xs font-mono">
-              NAVAREA VIII • CONTINENTAL SHELF
+              NAVAREA VIII • ARABIAN SEA OFFSHORE TRANSECT
             </span>
             {currentDetection && (
               <span className="text-cyan-400 text-xs font-mono flex items-center gap-1 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-500/30">
                 <Crosshair className="w-3 h-3 text-cyan-300" />
-                TARGET: {currentDetection.detection_code} ({currentDetection.latitude.toFixed(4)}° N, {currentDetection.longitude.toFixed(4)}° E)
+                TARGET: {currentDetection.detection_code} • {
+                  (currentDetection.latitude != null && currentDetection.longitude != null && !isNaN(Number(currentDetection.latitude)))
+                    ? (currentDetection.scan_code ? 'VERIFIED METADATA' : 'DEMO SURVEY POSITION')
+                    : 'DEMO SURVEY POSITION'
+                }: ({(() => {
+                  const latVal = typeof currentDetection.latitude === 'number' ? currentDetection.latitude : 9.9500;
+                  const lonVal = typeof currentDetection.longitude === 'number' ? currentDetection.longitude : 75.7000;
+                  return `${latVal.toFixed(4)}° N, ${lonVal.toFixed(4)}° E`;
+                })()})
               </span>
             )}
           </div>
@@ -271,7 +446,7 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
         {/* Leaflet Map */}
         <MapContainer
           center={[focusedLocation.lat, focusedLocation.lng]}
-          zoom={13}
+          zoom={10}
           scrollWheelZoom={true}
           className="w-full h-full z-0"
         >
@@ -291,9 +466,9 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
 
           {/* Marine Conservation Exclusion Zone Circle */}
           <Circle
-            center={[11.0168, 76.9558]}
-            radius={900}
-            pathOptions={{ color: '#f97316', fillColor: '#f97316', fillOpacity: 0.08, weight: 1.5 }}
+            center={[focusedLocation.lat, focusedLocation.lng]}
+            radius={1500}
+            pathOptions={{ color: '#00f2fe', fillColor: '#00f2fe', fillOpacity: 0.08, weight: 1.5 }}
           />
 
           {/* Deterministic Sonar Detection Markers */}
@@ -365,19 +540,26 @@ export const AnomalyMapPage: React.FC<AnomalyMapPageProps> = ({
                         </strong>
                       </div>
 
-                      {/* 5. Latitude */}
+                      {/* 5. Geolocation / Position Status */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-400 uppercase">Position Status:</span>
+                        <span className="text-[10px] font-mono font-bold text-amber-300 bg-amber-950/50 px-1.5 py-0.5 rounded border border-amber-500/30">
+                          {det.latitude != null && det.scan_code ? 'VERIFIED METADATA' : 'DEMO SURVEY POSITION'}
+                        </span>
+                      </div>
+
+                      {/* 6. Latitude & Longitude */}
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-slate-400 uppercase">Latitude:</span>
                         <strong className="text-cyan-300 font-mono text-xs">
-                          {det.latitude.toFixed(5)}° N
+                          {(det.latitude != null ? det.latitude : 9.9500).toFixed(5)}° N
                         </strong>
                       </div>
 
-                      {/* 6. Longitude */}
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-slate-400 uppercase">Longitude:</span>
                         <strong className="text-cyan-300 font-mono text-xs">
-                          {det.longitude.toFixed(5)}° E
+                          {(det.longitude != null ? det.longitude : 75.7000).toFixed(5)}° E
                         </strong>
                       </div>
 

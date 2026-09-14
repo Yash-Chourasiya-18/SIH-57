@@ -35,8 +35,8 @@ export const RiskAnalysisPage: React.FC<RiskAnalysisPageProps> = ({
       risk_score: 82,
       estimated_size: "8.4m × 2.1m",
       estimated_depth: 42.0,
-      latitude: 11.0168,
-      longitude: 76.9558,
+      latitude: 9.9500,
+      longitude: 75.7000,
       bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
       acoustic_shadow_len_m: 3.2,
       is_anomaly: false,
@@ -70,7 +70,7 @@ export const RiskAnalysisPage: React.FC<RiskAnalysisPageProps> = ({
       ood_score: 0.08,
       known_similarity: 0.95,
       why_risk: "Large-scale sunken vessel section / structural keel fragment located at shallow bathymetry (28.5m). Severe collision hazard for commercial deep-draft cargo traffic and potential residual chemical leakage.",
-      recommendation: "Immediate port authority notification, NAVAREA broadcast, and exclusion zone establishment.",
+      recommendation: "ROV/diver ground-truth survey recommended. Coordinate with port authority if wreckage confirmed as navigation hazard.",
       status: "Flagged for ROV",
       factor_breakdown: {
         object_hazard: 28.0,
@@ -154,7 +154,7 @@ export const RiskAnalysisPage: React.FC<RiskAnalysisPageProps> = ({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
       
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">

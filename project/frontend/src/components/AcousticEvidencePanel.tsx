@@ -133,7 +133,7 @@ export const AcousticEvidencePanel: React.FC<AcousticEvidencePanelProps> = ({
   // ── Derived display values ─────────────────────────────────────────────────
   const backscatterDb  = detection.backscatter_intensity_db ?? null;
   const entropy        = detection.entropy_score ?? null;
-  const shadowM        = detection.acoustic_shadow_len_m;
+  const shadowM        = detection.acoustic_shadow_len_m ?? null;   // null when YOLO active
   const knownSim       = detection.known_similarity;   // 0–1
   const oodScore       = detection.ood_score;           // 0–1
   const confidence     = detection.confidence;          // 0–1
@@ -219,13 +219,24 @@ export const AcousticEvidencePanel: React.FC<AcousticEvidencePanelProps> = ({
               sub="0.0 → 1.0"
             />
           )}
-          <MeterCard
-            label="Acoustic Shadow"
-            value={`${shadowM.toFixed(1)} m`}
-            pct={clamp((shadowM / 20) * 100, 0, 100)}
-            barColor="from-violet-600 to-violet-400"
-            sub="0 → 20 m"
-          />
+          {shadowM !== null ? (
+            <MeterCard
+              label="Acoustic Shadow"
+              value={`${shadowM.toFixed(1)} m`}
+              pct={clamp((shadowM / 20) * 100, 0, 100)}
+              barColor="from-violet-600 to-violet-400"
+              sub="0 → 20 m"
+            />
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                <span className="uppercase tracking-wider">Acoustic Shadow</span>
+                <span className="text-slate-500">0 → 20 m</span>
+              </div>
+              <div className="text-base font-bold font-mono text-slate-500">N/A</div>
+              <div className="w-full bg-slate-800 h-1.5 rounded-full" />
+            </div>
+          )}
           <MeterCard
             label="Known Similarity"
             value={`${Math.round(knownSim * 100)}%`}

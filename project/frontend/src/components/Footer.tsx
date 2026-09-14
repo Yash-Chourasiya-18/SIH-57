@@ -7,8 +7,8 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
   return (
-    <footer className="border-t border-cyan-500/20 bg-ocean-950/80 backdrop-blur-md pt-12 pb-8 text-slate-400 text-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <footer className="no-print border-t border-cyan-500/20 bg-ocean-950/80 backdrop-blur-md pt-8 sm:pt-12 pb-8 text-slate-400 text-xs w-full">
+      <div className="w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         
         {/* Developer Credit Banner */}
         <div className="mb-8 p-4 rounded-xl bg-gradient-to-r from-cyan-950/60 via-slate-900/80 to-blue-950/60 border border-cyan-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

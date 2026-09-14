@@ -48,7 +48,7 @@ export const UnknownAnomalyPage: React.FC<UnknownAnomalyPageProps> = ({ setActiv
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
       
       {/* Alert Header Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-red-950/80 via-orange-950/60 to-ocean-950 border-2 border-red-500/50 shadow-2xl relative overflow-hidden">

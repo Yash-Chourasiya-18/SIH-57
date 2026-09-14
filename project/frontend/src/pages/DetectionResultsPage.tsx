@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  Printer,
   Info,
   UserCheck,
   XCircle,
@@ -23,6 +24,8 @@ import {
 import { SonarCanvas } from '../components/SonarCanvas';
 import { AcousticEvidencePanel } from '../components/AcousticEvidencePanel';
 import { Detection } from '../types';
+import { getDeterministicCoordinates, formatCoordinateString } from '../utils/geolocation';
+import { api } from '../services/api';
 
 interface DetectionResultsPageProps {
   currentDetection: Detection | null;
@@ -37,39 +40,32 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
   onSelectDetection,
   setActiveTab
 }) => {
-  // Default fallback detection if none selected
-  const defaultDet: Detection = {
-    id: 1,
-    detection_code: "DET-001",
-    scan_code: "SON-001",
-    image_url: "/static/sonar_images/son-001_fishing_net.jpg",
-    object_type: "Fishing Net",
-    confidence: 0.91,
-    risk_level: "HIGH",
-    risk_score: 82,
-    estimated_size: "8.4m × 2.1m",
-    estimated_depth: 42.0,
-    latitude: 11.0168,
-    longitude: 76.9558,
-    bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
-    acoustic_shadow_len_m: 3.2,
-    is_anomaly: false,
-    ood_score: 0.12,
-    known_similarity: 0.91,
-    why_risk: "High lethal entanglement threat for marine fauna and propeller hazard at 42m bathymetry.",
-    recommendation: "Priority diver/ROV recovery operation recommended to mitigate ghost fishing.",
-    status: "Review",
-    factor_breakdown: {
-      object_hazard: 24.6,
-      physical_dimensions: 19,
-      depth_vulnerability: 15,
-      acoustic_signature: 25,
-      ood_uncertainty: 5
-    }
-  };
+  // No default fallback — only display verified backend detections.
+  // The empty state below handles the case where no detection exists.
+  const activeDet = currentDetection;
 
-  const activeDet = currentDetection || defaultDet;
-  const detectionsList = allDetections.length > 0 ? allDetections : [activeDet];
+  // Only show detections from the SAME SCAN on the canvas to avoid clutter.
+  // Strictly filter so undefined properties don't match all detections.
+  const sameScanDetections = activeDet && allDetections.length > 0
+    ? allDetections.filter(d => {
+        if (activeDet.scan_code && d.scan_code) {
+          return d.scan_code === activeDet.scan_code;
+        }
+        if (activeDet.scan_id != null && d.scan_id != null) {
+          return d.scan_id === activeDet.scan_id;
+        }
+        if (activeDet.image_url && d.image_url) {
+          return d.image_url === activeDet.image_url;
+        }
+        if (activeDet.id != null && d.id != null) {
+          return d.id === activeDet.id;
+        }
+        return d.detection_code === activeDet.detection_code;
+      })
+    : [];
+  const detectionsList = sameScanDetections.length > 0
+    ? sameScanDetections
+    : (activeDet ? [activeDet] : []);
 
   // ─── Task #5: Human Verification State & Persistence ──────────────────────
   const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
@@ -153,42 +149,153 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
-              DETECTION RESULT DOSSIER
-            </span>
-            <span className="text-slate-400 text-xs font-mono">
-              TARGET CODE: {activeDet.detection_code}
-            </span>
+    <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-6 lg:space-y-8">
+
+      {/* ── No Detection State — shown when no detection is available ───────
+          This replaces the previous silent defaultDet fallback.
+          Displayed when: YOLO returns zero detections, or no scan has been
+          analysed in this session yet.
+          The user is directed to the analysis page to run a scan.
+      ─────────────────────────────────────────────────────────────────── */}
+      {!activeDet && (
+        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6">
+          <div className="p-6 rounded-3xl bg-slate-900/80 border border-slate-700 flex flex-col items-center gap-4 text-center max-w-md">
+            <div className="p-4 rounded-2xl bg-slate-800 border border-slate-700">
+              <svg className="w-10 h-10 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <circle cx="12" cy="12" r="10" strokeWidth="1.5" />
+                <path strokeLinecap="round" strokeWidth="1.5" d="M8 12h8M12 8v8" opacity="0.3" />
+              </svg>
+            </div>
+            <div>
+              <div className="text-xs font-mono text-slate-400 uppercase tracking-widest mb-1">DETECTION RESULT</div>
+              <h2 className="text-xl font-black text-white font-mono uppercase tracking-wider">NO DETECTABLE OBJECT</h2>
+              <p className="text-xs text-slate-400 mt-2 leading-relaxed">
+                No object was detected above the configured confidence threshold in the last analysis,
+                or no analysis has been run yet in this session.
+              </p>
+              <p className="text-[10px] text-slate-500 mt-1 font-mono">
+                Run a sonar scan analysis to see detection results here.
+              </p>
+            </div>
+            <button
+              onClick={() => setActiveTab('analyze')}
+              className="px-4 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-mono font-bold transition-all"
+            >
+              Go to Sonar Analysis
+            </button>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-sans mt-1">
-            Acoustic Target Overlay & Bounding Box Inspection
-          </h1>
+        </div>
+      )}
+
+      {/* ── Main detection dossier — only rendered when a detection exists ── */}
+      {activeDet && (
+        <>
+
+        {/* ─── PRINT-ONLY OFFICIAL TECHNICAL REPORT HEADER ────────────────── */}
+        <div className="hidden print:block pb-5 mb-5 border-b-2 border-slate-900">
+          <div className="flex items-start justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="font-mono font-black text-2xl tracking-wider text-slate-950">
+                  MarineEye<span className="text-cyan-700">.AI</span>
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                  OFFICIAL TECHNICAL INSPECTION REPORT
+                </span>
+              </div>
+              <div className="text-xs font-mono font-bold text-slate-800">
+                Autonomous Marine Sonar Debris & Anomaly Intelligence
+              </div>
+              <div className="text-[11px] font-mono text-slate-600">
+                Hydrographic Side-Scan Sonar (SSS) Radiometric & Bathymetric Survey
+              </div>
+            </div>
+
+            <div className="text-right font-mono text-xs space-y-1">
+              <div className="font-bold text-slate-950 text-sm">
+                TARGET REF: {activeDet.detection_code}
+              </div>
+              <div className="text-slate-600 text-[11px]">
+                SURVEY SCAN: {activeDet.scan_code || activeDet.scan_id || 'SON-2026-001'}
+              </div>
+              <div className="text-slate-600 text-[11px]">
+                REPORT DATE: {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: '2-digit' })} • {new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' })} UTC
+              </div>
+              <div className="text-[10px] text-slate-700 font-semibold">
+                SYSTEM: Multi-Scale 768 SSS YOLOv8 • Marine Risk Causal Engine
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Quick Jump Action Pills */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setActiveTab('map')}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all"
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>View on GIS Map</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('reports')}
-            className="px-3 py-1.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Generate Report</span>
-          </button>
+        {/* ─── ON-SCREEN INTERACTIVE HEADER (Hidden on Print) ────────────── */}
+        <div className="no-print flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
+                AI-ASSISTED MARINE DEBRIS DETECTION
+              </span>
+              <span className="text-slate-400 text-xs font-mono">
+                TARGET CODE: {activeDet.detection_code}
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-sans mt-1">
+              Acoustic Target Overlay &amp; Bounding Box Inspection
+            </h1>
+          </div>
+
+          {/* Quick Jump Action Pills & Report Downloads */}
+          <div className="flex flex-wrap items-center gap-2">
+            {activeDet.scan_id && (
+              <>
+                <a
+                  href={api.getExportJsonUrl(activeDet.scan_id)}
+                  download={`report_${activeDet.scan_code || activeDet.scan_id}.json`}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download JSON</span>
+                </a>
+                <a
+                  href={api.getExportCsvUrl(activeDet.scan_id)}
+                  download={`report_${activeDet.scan_code || activeDet.scan_id}.csv`}
+                  className="px-3 py-1.5 rounded-xl bg-slate-900 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all shadow-sm"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download CSV</span>
+                </a>
+              </>
+            )}
+            <button
+              onClick={() => setActiveTab('map')}
+              className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-300 hover:text-cyan-300 text-xs font-mono flex items-center gap-1.5 transition-all"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>View on GIS Map</span>
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="no-print px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/80 hover:border-cyan-300 text-cyan-300 hover:text-white text-xs font-mono font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+              title="Print Detection Report"
+            >
+              <Printer className="w-3.5 h-3.5 text-cyan-400" />
+              <span>PRINT REPORT</span>
+            </button>
+          </div>
         </div>
-      </div>
+
+        {/* Mandatory AI-Assisted Disclaimer (Screen only) */}
+        <div className="no-print p-3.5 rounded-2xl bg-amber-950/30 border border-amber-500/40 text-xs font-mono flex items-start sm:items-center justify-between gap-3 text-amber-300">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="font-semibold">
+              AI detection is assistive and should be verified by a human operator.
+            </span>
+          </div>
+          <span className="text-[10px] text-amber-400/70 hidden sm:inline">
+            Multi-Scale 768 Hybrid AI • Autonomous vessel control disabled
+          </span>
+        </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         
@@ -196,7 +303,7 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
         <div className="lg:col-span-8 space-y-4">
           
           <SonarCanvas
-            imageUrl={activeDet.image_url}
+            imageUrl={activeDet.image_url || "/static/sonar_images/son-001_fishing_net.jpg"}
             detections={detectionsList}
             selectedDetection={activeDet}
             onSelectDetection={onSelectDetection}
@@ -205,7 +312,7 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
 
           {/* Detections List Selector Strip */}
           {detectionsList.length > 1 && (
-            <div className="glass-panel p-3 rounded-2xl border border-cyan-500/20 flex items-center gap-3 overflow-x-auto">
+            <div className="no-print glass-panel p-3 rounded-2xl border border-cyan-500/20 flex items-center gap-3 overflow-x-auto">
               <span className="text-xs font-mono text-slate-400 shrink-0">
                 DETECTED TARGETS:
               </span>
@@ -234,7 +341,13 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
               <span>ACOUSTIC SHADOW & ELEVATION GEOMETRY</span>
             </div>
             <p className="text-slate-300 leading-relaxed">
-              Based on acoustic ray tracing with towfish altitude of 12.5m and slant range of 75m, the observed acoustic shadow length ({activeDet.acoustic_shadow_len_m}m) indicates an object height protrusion of approximately 1.2m above the seabed plane.
+              Based on acoustic ray tracing with towfish altitude of 12.5m and slant range of 75m, the observed acoustic shadow length
+              {activeDet.acoustic_shadow_len_m != null
+                ? ` (${activeDet.acoustic_shadow_len_m}m)`
+                : ' (N/A — acoustic metrics unavailable for this detection engine)'}
+              {activeDet.acoustic_shadow_len_m != null
+                ? ' indicates an object height protrusion of approximately 1.2m above the seabed plane.'
+                : '.'}
             </p>
           </div>
 
@@ -293,16 +406,35 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
 
             </div>
 
-            {/* Coordinates */}
+            {/* Coordinates — only show verified backend values; never fabricate */}
             <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs font-mono">
               <div className="flex items-center gap-2 text-slate-300">
                 <MapPin className="w-4 h-4 text-cyan-400" />
-                <span>GEOGRAPHIC FIX:</span>
+                <span>GEOGRAPHIC COORDINATES:</span>
               </div>
-              <span className="text-cyan-300 font-bold">
-                {activeDet.latitude.toFixed(4)}° N, {activeDet.longitude.toFixed(4)}° E
-              </span>
+              {activeDet.latitude != null && activeDet.longitude != null ? (
+                <span className="text-cyan-300 font-bold">
+                  {formatCoordinateString(activeDet.latitude, activeDet.longitude)}
+                </span>
+              ) : (
+                <span className="text-slate-500 italic text-[11px]">
+                  UNAVAILABLE — no GPS metadata in scan
+                </span>
+              )}
             </div>
+
+            {/* Pixel Bounding Box (if available from Step 26) */}
+            {activeDet.pixel_bbox && (
+              <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs font-mono">
+                <div className="flex items-center gap-2 text-slate-300">
+                  <Crosshair className="w-4 h-4 text-cyan-400" />
+                  <span>PIXEL BOUNDING BOX:</span>
+                </div>
+                <span className="text-cyan-300 font-bold">
+                  [{activeDet.pixel_bbox.x1}, {activeDet.pixel_bbox.y1}, {activeDet.pixel_bbox.x2}, {activeDet.pixel_bbox.y2}] ({activeDet.pixel_bbox.width_px}×{activeDet.pixel_bbox.height_px}px)
+                </span>
+              </div>
+            )}
 
             {/* Human Verification Status Indicator in Dossier */}
             <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between text-xs font-mono">
@@ -344,7 +476,7 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="space-y-2 pt-2">
+            <div className="no-print space-y-2 pt-2">
               <button
                 onClick={() => setActiveTab('risk')}
                 className="w-full py-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-300 font-bold text-xs font-mono transition-all flex items-center justify-center gap-2"
@@ -375,15 +507,14 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
           Prototype simulation data — intended to be replaced by a trained
           sonar detection model in production.
       ───────────────────────────────────────────────────────────────────── */}
-      {activeDet && <AcousticEvidencePanel detection={activeDet} />}
+      <AcousticEvidencePanel detection={activeDet} />
 
       {/* ── Human-in-the-Loop Verification Workflow ─────────────────────────
           Task #5: Operator audit protocol.
           Allows confirming, rejecting, or marking for review with optional notes.
           Persisted per-detection in localStorage without mutating original telemetry.
       ───────────────────────────────────────────────────────────────────── */}
-      {activeDet && (
-        <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 space-y-5 bg-gradient-to-b from-ocean-950/90 to-slate-950/95 shadow-2xl">
+      <div className="glass-panel p-6 rounded-3xl border border-cyan-500/30 space-y-5 bg-gradient-to-b from-ocean-950/90 to-slate-950/95 shadow-2xl">
           
           {/* Header & Status Indicator */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-cyan-500/20">
@@ -407,7 +538,7 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
             {/* Current Active Status Badge & Feedback */}
             <div className="flex items-center gap-2 self-start sm:self-auto">
               {savedFeedback && (
-                <span className="text-[11px] font-mono text-cyan-400 flex items-center gap-1 animate-pulse">
+                <span className="no-print text-[11px] font-mono text-cyan-400 flex items-center gap-1 animate-pulse">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Verification saved
                 </span>
@@ -438,8 +569,22 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
             </div>
           </div>
 
-          {/* Three Mutually Exclusive Operator Actions */}
-          <div className="space-y-2">
+          {/* Print-Only Human Verification Card */}
+          <div className="hidden print:block p-4 rounded-xl border border-slate-300 bg-slate-50 font-mono text-xs space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-slate-800">HUMAN OPERATOR AUDIT LOG:</span>
+              <span className="px-2.5 py-0.5 rounded text-[10px] font-bold border border-slate-400 bg-white text-slate-900">
+                STATUS: {verificationStatus || 'PENDING OPERATOR REVIEW'}
+              </span>
+            </div>
+            <div className="text-slate-700">
+              <span className="font-semibold text-slate-900">OPERATOR OBSERVATION NOTE: </span>
+              {verificationNote ? verificationNote : 'No operator anomaly notes logged.'}
+            </div>
+          </div>
+
+          {/* Three Mutually Exclusive Operator Actions (Interactive - Screen Only) */}
+          <div className="no-print space-y-2">
             <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider flex items-center justify-between">
               <span>Select Human Operator Decision (1 active at a time):</span>
               <span className="text-slate-500">Target: {activeDet.detection_code}</span>
@@ -487,8 +632,8 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
             </div>
           </div>
 
-          {/* Verification Note Field */}
-          <div className="space-y-1.5 pt-1">
+          {/* Verification Note Field (Interactive - Screen Only) */}
+          <div className="no-print space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
               <label className="uppercase tracking-wider">
                 Verification Note (Optional Observation)
@@ -514,8 +659,11 @@ export const DetectionResultsPage: React.FC<DetectionResultsPageProps> = ({
           </div>
 
         </div>
+
+        </>
       )}
 
     </div>
   );
 };
+

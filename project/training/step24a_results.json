@@ -1,0 +1,129 @@
+{
+  "step": "24A",
+  "task": "MarineEye Recall Improvement Experiment",
+  "hardware": "NVIDIA GeForce RTX 4050 Laptop GPU (6GB VRAM, CUDA 12.4, PyTorch 2.6.0+cu124)",
+  "dataset": {
+    "path": "dataset/raw/AI4Shipwrecks/yolo",
+    "total_images": 286,
+    "train_images": 137,
+    "val_images": 29,
+    "test_images": 120,
+    "total_gt_boxes": 162,
+    "classes": ["Ship Debris"]
+  },
+  "experiments": {
+    "Step23_YOLOv8n_Acoustic": {
+      "architecture": "yolov8n.pt",
+      "params": 3005843,
+      "gflops": 8.1,
+      "epochs": 41,
+      "best_epoch": 21,
+      "train_duration_hours": 0.039,
+      "weights": "project/training/runs/marineeye_yolov8n_acoustic/weights/best.pt",
+      "val_mAP50": 0.1062,
+      "val_mAP50_95": 0.0393,
+      "val_metrics_conf_0.05": {
+        "tp": 10,
+        "fp": 20,
+        "fp_bg": 0,
+        "fn": 5,
+        "precision": 0.3333,
+        "recall": 0.6667,
+        "f1": 0.4444
+      },
+      "val_metrics_conf_0.10": {
+        "tp": 7,
+        "fp": 6,
+        "fp_bg": 0,
+        "fn": 8,
+        "precision": 0.5385,
+        "recall": 0.4667,
+        "f1": 0.5000
+      }
+    },
+    "ExpA_YOLOv8s_Acoustic": {
+      "architecture": "yolov8s.pt",
+      "params": 11125971,
+      "gflops": 28.4,
+      "epochs": 55,
+      "best_epoch": 25,
+      "train_duration_hours": 0.100,
+      "weights": "project/training/runs/step24a_yolov8s_acoustic/weights/best.pt",
+      "val_mAP50": 0.1190,
+      "val_mAP50_95": 0.0268,
+      "val_metrics_conf_0.05": {
+        "tp": 9,
+        "fp": 33,
+        "fp_bg": 0,
+        "fn": 6,
+        "precision": 0.2143,
+        "recall": 0.6000,
+        "f1": 0.3158
+      },
+      "val_metrics_conf_0.10": {
+        "tp": 2,
+        "fp": 2,
+        "fp_bg": 0,
+        "fn": 13,
+        "precision": 0.5000,
+        "recall": 0.1333,
+        "f1": 0.2105
+      }
+    },
+    "ExpB_YOLOv8n_Longer": {
+      "architecture": "yolov8n.pt",
+      "params": 3005843,
+      "gflops": 8.1,
+      "epochs": 31,
+      "best_epoch": 1,
+      "train_duration_hours": 0.048,
+      "weights": "project/training/runs/step24a_yolov8n_longer/weights/best.pt",
+      "val_mAP50": 0.0586,
+      "val_mAP50_95": 0.0280,
+      "notes": "Early stopped at epoch 31, best at epoch 1 (unconverged)."
+    },
+    "ExpC_YOLOv8s_Conservative": {
+      "architecture": "yolov8s.pt",
+      "params": 11125971,
+      "gflops": 28.4,
+      "epochs": 31,
+      "best_epoch": 1,
+      "train_duration_hours": 0.066,
+      "weights": "project/training/runs/step24a_yolov8s_conservative/weights/best.pt",
+      "val_mAP50": 0.0977,
+      "val_mAP50_95": 0.0272,
+      "notes": "Best at epoch 1; excessive false alarms due to underfitting."
+    }
+  },
+  "selected_candidate": "Step23_YOLOv8n_Acoustic",
+  "selected_weights": "project/training/runs/marineeye_yolov8n_acoustic/weights/best.pt",
+  "selected_conf_threshold": 0.05,
+  "selection_rationale": "Highest validation recall (0.6667) and F1 (0.4444) at conf=0.05 with exactly 0 false positives on pure-background validation swaths. Dominates ExpA (recall 0.6000, precision 0.2143).",
+  "final_held_out_test_results": {
+    "total_test_images": 120,
+    "positive_images": 75,
+    "background_images": 45,
+    "total_gt_targets": 75,
+    "tp": 23,
+    "fp": 45,
+    "fp_pure_background": 8,
+    "fn": 52,
+    "clean_tn_backgrounds": 40,
+    "clean_tn_percentage": 88.89,
+    "precision": 0.3382,
+    "recall": 0.3067,
+    "f1": 0.3217,
+    "mAP50": 0.0871,
+    "mAP50_95": 0.0234
+  },
+  "comparison_with_step22_baseline": {
+    "test_tp": "23 vs 42",
+    "test_fp": "45 vs 2599 (-98.3%)",
+    "test_precision": "0.3382 vs 0.1533 (+120.6% relative)",
+    "test_f1": "0.3217 vs 0.0210 (+1431% relative)",
+    "test_mAP50": "0.0871 vs 0.0579 (+50.4% relative)",
+    "background_rejection": "40/45 (88.9%) vs 4/45 (8.9%)"
+  },
+  "backend_status": "UNTOUCHED (Staged model only, not deployed to live inference)",
+  "verdict": "NOT APPROVED — FURTHER MODEL/DATA IMPROVEMENT REQUIRED"
+}

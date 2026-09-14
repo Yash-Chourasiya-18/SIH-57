@@ -18,6 +18,27 @@ services:
           property: connectionString
       - key: PYTHON_VERSION
         value: 3.11.0
+      # ── MarineEye Detector Configuration ──────────────────────────────
+      # DETECTION_MODE controls which detector backend is active.
+      # Values: prototype | yolo | onnx
+      # Default: prototype (unchanged behaviour, no model required).
+      # Switch to "onnx" only after deploying marineeye_yolo.onnx (Sprint 7).
+      - key: DETECTION_MODE
+        value: prototype
+      # Threshold A: YOLO inference confidence gate (standard object detection
+      # hyperparameter — NOT an OOD detector).
+      - key: YOLO_INFERENCE_CONF_THRESHOLD
+        value: "0.25"
+      # Threshold B: Low-confidence unknown candidate flag (heuristic only).
+      # Applied to retained detections; routes uncertain ones to human review.
+      - key: YOLO_LOW_CONF_CANDIDATE_THRESHOLD
+        value: "0.50"
+      # Input resolution (pixels) — must match training resolution.
+      - key: YOLO_INPUT_SIZE
+        value: "640"
+      # Inference device: "cpu" only on Render free tier.
+      - key: YOLO_DEVICE
+        value: "cpu"
 
   # -------------------------------------------------
   # FRONTEND - React + Vite (Static Site)

@@ -1,3 +1,4 @@
+import os
 import math
 from typing import List, Dict, Any, Optional
 
@@ -23,7 +24,7 @@ OBJECT_PROFILES = {
         "acoustic_signature": "Diffuse high-entropy backscatter with trailing acoustic shadow.",
         "recommendation": "Priority diver/ROV recovery operation recommended to mitigate ghost fishing."
     },
-    "Metal Debris": {
+    "Metal Debris": { 
         "hazard_type": "Anthropogenic Metallic Obstruction",
         "base_risk": 68,
         "risk_level": "MEDIUM",
@@ -51,7 +52,7 @@ OBJECT_PROFILES = {
         "environmental_impact": "Potential residual fuel containment or heavy chemical leaching risk.",
         "navigation_threat": "Critical navigation hazard for commercial deep-draft vessels.",
         "acoustic_signature": "High contrast linear structural boundaries with extensive acoustic shadow.",
-        "recommendation": "Immediate port authority notification and exclusion zone establishment."
+        "recommendation": "ROV/diver ground-truth survey recommended. Coordinate with port authority if wreckage confirmed as navigation hazard."
     },
     "Rock / Natural Object": {
         "hazard_type": "Natural Seabed Geological Feature",
@@ -109,7 +110,7 @@ PROTOTYPE_SCENARIOS: Dict[str, Dict[str, Any]] = {
         "depth_m": 42.6,
         "latitude": 11.01680,
         "longitude": 76.95580,
-        "bbox": {"x": 0.32, "y": 0.26, "w": 0.36, "h": 0.38},
+        "bbox": {"x": 0.37, "y": 0.24, "w": 0.22, "h": 0.24},
         "backscatter_intensity_db": -14.2,
         "entropy_score": 0.82,
         "acoustic_shadow_len_m": 3.0,
@@ -405,13 +406,68 @@ class SonarAIEngine:
         """
         Executes multi-step AI sonar detection and returns structured detections.
 
+        DETECTION_MODE routing
+        ----------------------
+        When DETECTION_MODE=prototype (default), the existing deterministic
+        scenario engine runs exactly as before via PrototypeDetector.
+
+        When DETECTION_MODE=yolo or onnx, a trained YOLO/ONNX model is used
+        (not yet implemented — raises DetectorError).
+
+        In all modes, Steps 3 (calculate_risk_score) and 4 (response dict)
+        are unchanged — they consume a normalised detection dict produced
+        from the RawDetection adapter below.
+
         PROTOTYPE NOTE: All output values are sourced from PROTOTYPE_SCENARIOS —
-        a centralized deterministic configuration dataset. No random values are
+        a centralised deterministic configuration dataset. No random values are
         generated. The same input scenario will always produce identical output.
 
         Prototype simulation data — intended to be replaced by a trained sonar
         detection model in production.
         """
+        import os
+        from detector_config import get_detector
+        from detectors.base import RawDetection
+
+        detection_mode = os.getenv("DETECTION_MODE", "prototype").strip().lower()
+
+        # ------------------------------------------------------------------
+        # DETECTION_MODE branch — runs before the existing prototype Steps 1+2.
+        # For prototype mode, PrototypeDetector delegates to the existing
+        # _resolve_scenario_key() + PROTOTYPE_SCENARIOS — no duplication.
+        #
+        # For yolo/onnx, get_detector() raises DetectorError with a clear
+        # message (not yet implemented in Sprint 3).
+        # ------------------------------------------------------------------
+        if True:  # always route through detector abstraction
+            # Pass preset_type via image_metadata so PrototypeDetector can
+            # forward it to _resolve_scenario_key() without API changes.
+            augmented_meta = dict(image_metadata)
+            if preset_type is not None:
+                augmented_meta["preset_type"] = preset_type
+
+            detector = get_detector()
+            raw_list = detector.detect(
+                image_path=image_metadata.get("file_path", ""),
+                image_metadata=augmented_meta,
+                confidence_threshold=confidence_threshold,
+                enabled_categories=enabled_categories or self.supported_categories,
+            )
+
+            # Zero detections: return empty list — caller handles "no detection".
+            # Do NOT convert this into an Unknown Anomaly.
+            if not raw_list:
+                return []
+
+            # Build detection dicts from RawDetection objects and run
+            # unchanged Steps 3+4 for each detection.
+            results: List[Dict[str, Any]] = []
+            for raw in raw_list:
+                results.append(
+                    self._build_detection_from_raw(raw, image_metadata, sensitivity)
+                )
+            return results
+
         # ------------------------------------------------------------------
         # Step 1: Resolve which scenario class to use — deterministically.
         # No randomness. Same inputs → same class key always.
@@ -515,6 +571,124 @@ class SonarAIEngine:
 
         return [detection_result]
 
+    def _build_detection_from_raw(
+        self,
+        raw: "RawDetection",
+        image_metadata: Dict[str, Any],
+        sensitivity: float,
+    ) -> Dict[str, Any]:
+        """
+        Converts a RawDetection into the full detection dict expected by
+        routes/sonar.py and the existing API contract.
+
+        Steps 3 (calculate_risk_score) and 4 (response dict) are identical
+        to the original analyze_sonar_image() implementation — the only
+        change is that input values now come from RawDetection rather than
+        directly from PROTOTYPE_SCENARIOS.
+
+        This method must NEVER modify calculate_risk_score().
+        """
+        from detectors.base import RawDetection as _RD  # local import avoids circular
+
+        scenario_key = raw.object_type
+        is_unknown = (scenario_key == "Unknown Anomaly")
+
+        # Physical dimensions for risk calculation
+        width_m  = raw.width_m  or 1.0
+        length_m = raw.length_m or 1.0
+        size_m2  = width_m * length_m
+        size_str = f"{width_m:.1f}m \u00d7 {length_m:.1f}m"
+
+        # GIS — prefer RawDetection values (set from image_metadata by the
+        # prototype detector), fall back to image_metadata directly.
+        depth_m = raw.depth_m  or image_metadata.get("depth_m", 42.0)
+        lat     = raw.latitude  or image_metadata.get("latitude", 11.0168)
+        lng     = raw.longitude or image_metadata.get("longitude", 76.9558)
+
+        # Validate object_type against OBJECT_PROFILES; fall back safely.
+        if scenario_key not in OBJECT_PROFILES:
+            scenario_key = "Unknown Anomaly"
+            is_unknown = True
+
+        # ------------------------------------------------------------------
+        # Step 3: Unchanged risk engine — identical call signature.
+        # ------------------------------------------------------------------
+        risk_data = self.calculate_risk_score(
+            object_type=scenario_key,
+            size_m2=size_m2,
+            depth_m=depth_m,
+            is_unknown=is_unknown,
+            sensitivity=sensitivity,
+        )
+
+        # ------------------------------------------------------------------
+        # Step 4: Build detection result dict — identical structure and
+        # field names to the original. API contract preserved.
+        #
+        # Acoustic metrics (backscatter_intensity_db, entropy_score,
+        # acoustic_shadow_len_m) are None when YOLO/ONNX is active.
+        # In prototype mode they are populated by PrototypeDetector.
+        # They are NEVER backfilled from PROTOTYPE_SCENARIOS here.
+        # ------------------------------------------------------------------
+
+        # is_anomaly / ood_score — preserve API compat.
+        # For low-confidence unknown candidates, is_anomaly=True.
+        is_anomaly   = raw.is_low_confidence_candidate or is_unknown
+        ood_score    = round(1.0 - raw.confidence, 4)
+        known_sim    = round(raw.confidence, 4)
+
+        # For prototype mode, restore the scenario's exact ood/known_sim values
+        # so the API response is byte-identical to the pre-Sprint-2 response.
+        if scenario_key in PROTOTYPE_SCENARIOS:
+            sc = PROTOTYPE_SCENARIOS[scenario_key]
+            is_anomaly   = sc["is_anomaly"]
+            ood_score    = sc["ood_score"]
+            known_sim    = sc["known_similarity"]
+
+        return {
+            "object_type": scenario_key,
+            "confidence": max(0.0, min(1.0, float(raw.confidence))),
+            "risk_level": risk_data["risk_level"],
+            "risk_score": risk_data["risk_score"],
+            "estimated_size": size_str,
+            "estimated_depth": depth_m,
+            "latitude": round(float(lat), 5),
+            "longitude": round(float(lng), 5),
+            "bbox_x": raw.bbox_x,
+            "bbox_y": raw.bbox_y,
+            "bbox_width": raw.bbox_width,
+            "bbox_height": raw.bbox_height,
+            "acoustic_shadow_len_m": raw.acoustic_shadow_len_m,    # None in YOLO mode
+            "backscatter_intensity_db": raw.backscatter_intensity_db,  # None in YOLO mode
+            "entropy_score": raw.entropy_score,                    # None in YOLO mode
+            "is_anomaly": is_anomaly,
+            "ood_score": ood_score,
+            "known_similarity": known_sim,
+            "why_risk": risk_data["why_risk"],
+            "recommendation": risk_data["recommendation"],
+            "factor_breakdown": risk_data["factor_breakdown"],
+            "status": "Review" if risk_data["risk_score"] > 65 else "Verified",
+            "metadata": {
+                "transducer_freq_khz": image_metadata.get("frequency_khz", 455),
+                "altitude_m": image_metadata.get("altitude_m", 12.5),
+                "slant_range_m": image_metadata.get("slant_range_m", 75.0),
+                "acoustic_profile": OBJECT_PROFILES.get(scenario_key, {}).get(
+                    "acoustic_signature", "Standard side-scan backscatter."
+                ),
+                "detection_engine": os.getenv("DETECTION_MODE", "prototype"),
+                "prototype_note": (
+                    "Prototype simulation data — intended to be replaced by a "
+                    "trained sonar detection model in production."
+                ) if os.getenv("DETECTION_MODE", "prototype") == "prototype" else None,
+                "acoustic_metrics_source": (
+                    "prototype_scenarios"
+                    if os.getenv("DETECTION_MODE", "prototype") == "prototype"
+                    else "unavailable"
+                ),
+            },
+        }
+
 
 # Singleton instance
 ai_engine = SonarAIEngine()
+

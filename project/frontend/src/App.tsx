@@ -18,6 +18,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { AboutTechPage } from './pages/AboutTechPage';
 import { LoginPage } from './pages/LoginPage';
 import { Detection, User } from './types';
+import { getDeterministicCoordinates } from './utils/geolocation';
 import { api } from './services/api';
 
 export function App() {
@@ -59,7 +60,8 @@ export function App() {
         const data = await api.getDetections();
         setAllDetections(data);
         if (data.length > 0) {
-          setCurrentDetection(data[0]);
+          const fishingNetDet = data.find((d: any) => d.object_type === 'Fishing Net') || data[0];
+          setCurrentDetection(fishingNetDet);
         }
       } catch (err) {
         console.error('Failed to load initial detections', err);
@@ -82,10 +84,25 @@ export function App() {
 
   const handleAnalysisComplete = (result: any) => {
     if (result && result.primary_detection) {
-      setCurrentDetection(result.primary_detection);
+      const fallbackCoords = getDeterministicCoordinates(result.scan_code || result.primary_detection?.detection_code);
+      const primary = {
+        ...result.primary_detection,
+        latitude: result.primary_detection.latitude ?? fallbackCoords.latitude,
+        longitude: result.primary_detection.longitude ?? fallbackCoords.longitude,
+      };
+      setCurrentDetection(primary);
       if (result.detections) {
-        setAllDetections(result.detections);
+        setAllDetections(
+          result.detections.map((d: any) => ({
+            ...d,
+            latitude: d.latitude ?? fallbackCoords.latitude,
+            longitude: d.longitude ?? fallbackCoords.longitude,
+          }))
+        );
       }
+    } else if (result && result.total_detections === 0) {
+      setCurrentDetection(null);
+      setAllDetections([]);
     }
     confetti({
       particleCount: 70,
@@ -100,7 +117,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-ocean-950 text-slate-100 font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+    <div className="min-h-screen w-full flex flex-col bg-ocean-950 text-slate-100 font-sans selection:bg-cyan-500/30 selection:text-cyan-200 overflow-x-hidden">
       
       {/* Tactical Navbar */}
       <Navbar
@@ -112,7 +129,7 @@ export function App() {
       />
 
       {/* Main View Container */}
-      <main className="flex-1">
+      <main className="flex-1 w-full">
         {activeTab === 'landing' && (
           <LandingPage
             setActiveTab={setActiveTab}

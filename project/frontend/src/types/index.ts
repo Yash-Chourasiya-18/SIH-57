@@ -23,24 +23,63 @@ export interface FactorBreakdown {
   ood_uncertainty: number;
 }
 
+export interface PixelBbox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width_px: number;
+  height_px: number;
+}
+
+export interface AcousticEvidence {
+  backscatter_intensity_db?: number;
+  entropy_score?: number;
+  contrast_ratio?: number;
+  acoustic_shadow_len_m?: number;
+  evidence_strength?: 'WEAK' | 'MODERATE' | 'STRONG' | string;
+  calibration_status?: string;
+  note?: string;
+}
+
+export interface RiskAssessment {
+  risk_score: number;
+  risk_level: RiskLevel | string;
+  factor_breakdown?: FactorBreakdown;
+  why_risk?: string;
+  recommendation?: string;
+}
+
 export interface Detection {
   id?: number;
   detection_code: string;
   scan_id?: number;
   scan_code?: string;
   image_url: string;
+  annotated_image_url?: string;
+  class?: string;
   object_type: ObjectCategory | string;
   confidence: number; // 0.0 - 1.0
+  confidence_percent?: number;
+  ml_confidence?: number;
+  ml_confidence_percent?: number;
   risk_level: RiskLevel;
   risk_score: number; // 0 - 100
   estimated_size: string;
   estimated_depth: number;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
+  geolocation_status?: string;
+  geolocation_note?: string;
+  source?: string;
   bbox: BoundingBox;
+  pixel_bbox?: PixelBbox;
   acoustic_shadow_len_m: number;
   backscatter_intensity_db?: number;
   entropy_score?: number;
+  contrast_ratio?: number;
+  acoustic_evidence?: AcousticEvidence;
+  risk_assessment?: RiskAssessment;
   is_anomaly: boolean;
   ood_score: number;
   known_similarity: number;
@@ -50,6 +89,35 @@ export interface Detection {
   factor_breakdown?: FactorBreakdown;
   metadata?: Record<string, any>;
   created_at?: string;
+}
+
+export interface Step26HybridResult {
+  status: string;
+  feature_label: string;
+  disclaimer: string;
+  scan_id?: number;
+  scan_code: string;
+  file_name: string;
+  image_url: string;
+  annotated_image_url: string;
+  image_dimensions: { width: number; height: number };
+  total_detections: number;
+  is_clean_background: boolean;
+  primary_detection: Detection | null;
+  detections: Detection[];
+  ml_confidence?: number;
+  ml_confidence_percent?: number;
+  acoustic_evidence?: AcousticEvidence;
+  risk_assessment?: RiskAssessment;
+  model_metadata: Record<string, any>;
+  geolocation: {
+    latitude: number | null;
+    longitude: number | null;
+    status: string;
+    note: string;
+  };
+  export_json_url?: string;
+  export_csv_url?: string;
 }
 
 export interface SonarSampleScan {

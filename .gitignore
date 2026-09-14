@@ -16,9 +16,9 @@ venv/
 env/
 
 # Databases & Archives
-*.db
 *.sqlite3
 project.zip
+!project/backend/*.db
 
 # Environment & IDE
 .env
@@ -26,3 +26,21 @@ project.zip
 .vscode/
 .idea/
 .DS_Store
+
+# MarineEye YOLO / detector scaffold
+# Model weight files — never commit; deploy via environment volume or secret
+*.pt
+*.onnx
+project/backend/models/
+
+# Training dataset — images and labels are not committed to the repo
+# (too large; sourced from annotated SSS data pipeline)
+dataset/images/
+dataset/labels/
+dataset/raw/
+
+# Training-only virtual environment
+.venv-train/
+
+# Training run artefacts (ultralytics output)
+runs/

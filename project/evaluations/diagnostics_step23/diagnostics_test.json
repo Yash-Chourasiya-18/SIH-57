@@ -1,0 +1,212 @@
+{
+  "split": "test",
+  "total_images": 120,
+  "true_positives": 23,
+  "false_positives": 45,
+  "false_negatives": 52,
+  "true_negatives": 40,
+  "fp_examples": [
+    {
+      "image": "Artificial_Reef_02.png",
+      "pred_box": [
+        0.0,
+        1166.18896484375,
+        1236.3662109375,
+        2480.0
+      ],
+      "conf": 0.05787379667162895,
+      "is_negative_background": false
+    },
+    {
+      "image": "Artificial_Reef_03.png",
+      "pred_box": [
+        146.0949249267578,
+        972.2561645507812,
+        1722.8743896484375,
+        2522.0
+      ],
+      "conf": 0.0858241617679596,
+      "is_negative_background": true
+    },
+    {
+      "image": "Barge_No_1_03.png",
+      "pred_box": [
+        0.0,
+        1103.4967041015625,
+        1600.0374755859375,
+        2595.0
+      ],
+      "conf": 0.08094584196805954,
+      "is_negative_background": false
+    },
+    {
+      "image": "Corsican_06.png",
+      "pred_box": [
+        347.82855224609375,
+        1546.764892578125,
+        1625.630859375,
+        2067.025634765625
+      ],
+      "conf": 0.0508270226418972,
+      "is_negative_background": false
+    },
+    {
+      "image": "Lucinda_van_Valkenburg_02.png",
+      "pred_box": [
+        416.7196044921875,
+        0.0,
+        1465.6317138671875,
+        957.8178100585938
+      ],
+      "conf": 0.07974471896886826,
+      "is_negative_background": true
+    },
+    {
+      "image": "Lucinda_van_Valkenburg_02.png",
+      "pred_box": [
+        0.0,
+        0.0,
+        737.1502075195312,
+        558.6328735351562
+      ],
+      "conf": 0.051836926490068436,
+      "is_negative_background": true
+    },
+    {
+      "image": "Lucinda_van_Valkenburg_03.png",
+      "pred_box": [
+        928.14990234375,
+        260.2864074707031,
+        1728.0,
+        1057.4779052734375
+      ],
+      "conf": 0.06908458471298218,
+      "is_negative_background": true
+    },
+    {
+      "image": "Lucinda_van_Valkenburg_03.png",
+      "pred_box": [
+        370.6756896972656,
+        867.7319946289062,
+        1389.3326416015625,
+        1719.0
+      ],
+      "conf": 0.06521856039762497,
+      "is_negative_background": true
+    },
+    {
+      "image": "Lucinda_van_Valkenburg_04.png",
+      "pred_box": [
+        976.4015502929688,
+        413.7989501953125,
+        1728.0,
+        1196.406005859375
+      ],
+      "conf": 0.060127854347229004,
+      "is_negative_background": true
+    },
+    {
+      "image": "Lucinda_van_Valkenburg_05.png",
+      "pred_box": [
+        0.0,
+        0.0,
+        587.9354248046875,
+        654.1399536132812
+      ],
+      "conf": 0.05432916805148125,
+      "is_negative_background": false
+    }
+  ],
+  "fn_examples": [
+    {
+      "image": "Artificial_Reef_02.png",
+      "gt_box": [
+        100.000224,
+        99.9998,
+        300.000672,
+        299.9994
+      ]
+    },
+    {
+      "image": "Artificial_Reef_06.png",
+      "gt_box": [
+        484.999488,
+        1265.9986079999999,
+        723.999168,
+        1430.999248
+      ]
+    },
+    {
+      "image": "Barge_No_1_02.png",
+      "gt_box": [
+        0.0,
+        630.00012,
+        173.000448,
+        1077.000456
+      ]
+    },
+    {
+      "image": "Barge_No_1_03.png",
+      "gt_box": [
+        1035.999936,
+        1612.9988024999998,
+        1337.000256,
+        2055.9990375
+      ]
+    },
+    {
+      "image": "Barge_No_1_04.png",
+      "gt_box": [
+        628.999776,
+        573.000351,
+        1028.00016,
+        2143.9994070000002
+      ]
+    },
+    {
+      "image": "Barge_No_1_05.png",
+      "gt_box": [
+        174.00096000000005,
+        496.001046,
+        1675.000512,
+        2010.999934
+      ]
+    },
+    {
+      "image": "Barge_No_1_06.png",
+      "gt_box": [
+        1563.000192,
+        523.00047,
+        1728.0,
+        979.99921
+      ]
+    },
+    {
+      "image": "Barge_No_1_14.png",
+      "gt_box": [
+        1212.998976,
+        487.0007999999999,
+        1672.999488,
+        2551.0006499999995
+      ]
+    },
+    {
+      "image": "Corsair_02.png",
+      "gt_box": [
+        382.999968,
+        849.000771,
+        569.00016,
+        953.000883
+      ]
+    },
+    {
+      "image": "Corsair_03.png",
+      "gt_box": [
+        216.999648,
+        900.9993895,
+        445.99939199999994,
+        986.9992984999999
+      ]
+    }
+  ]
+}

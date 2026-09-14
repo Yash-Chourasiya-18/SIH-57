@@ -28,20 +28,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   setActiveTab,
   onStartJudgeTour
 }) => {
-  // Sample Hero Detection for live canvas demonstration
+  // Demo detection for the hero canvas visualization only.
+  // This is NOT a live backend result — it is a static illustration of how
+  // the SonarCanvas component renders overlays in an actual analysis session.
   const heroDetection: Detection = {
     id: 99,
-    detection_code: 'DET-HERO-01',
-    image_url: '/static/sonar_images/son-001_fishing_net.jpg',
+    detection_code: 'DET-DEMO-01',
+    image_url: '/static/sonar_images/detection.png',
     object_type: 'Fishing Net',
     confidence: 0.91,
     risk_level: 'HIGH',
     risk_score: 82,
     estimated_size: '8.4m × 2.1m',
     estimated_depth: 42.0,
-    latitude: 11.0168,
-    longitude: 76.9558,
-    bbox: { x: 0.32, y: 0.26, w: 0.36, h: 0.38 },
+    latitude: null,   // No GPS — demo visualization only
+    longitude: null,  // No GPS — demo visualization only
+    bbox: { x: 0.37, y: 0.24, w: 0.22, h: 0.24 },
     acoustic_shadow_len_m: 3.2,
     is_anomaly: false,
     ood_score: 0.12,
@@ -55,7 +57,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Sonar Scans Analyzed', value: '1,248+', change: '+18% this month', icon: Scan },
     { label: 'Anomalies Detected', value: '86', change: '14 unclassified', icon: Crosshair },
     { label: 'High & Critical Risk', value: '28', change: 'Priority remediation', icon: ShieldAlert },
-    { label: 'Prototype AI Confidence', value: '94.2%', change: 'Simulated baseline', icon: Sparkles },
+    { label: 'AI Detection Models', value: '3', change: 'YOLO + Hybrid + OOD', icon: Sparkles },
   ];
 
   const workflowSteps = [
@@ -68,45 +70,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   ];
 
   return (
-    <div className="space-y-16 pb-16">
+    <div className="space-y-10 sm:space-y-12 lg:space-y-16 pb-12 sm:pb-16 w-full">
       
       {/* Cinematic Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-16 border-b border-cyan-500/20 bathy-contour">
+      <section className="relative overflow-hidden pt-4 sm:pt-6 lg:pt-8 xl:pt-10 pb-6 sm:pb-8 lg:pb-12 border-b border-cyan-500/20 bathy-contour min-h-[calc(100vh-4rem)] flex flex-col justify-center w-full">
         {/* Background Radar Animation */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[750px] h-[750px] rounded-full border border-cyan-500/10 pointer-events-none opacity-30 flex items-center justify-center">
-          <div className="w-[550px] h-[550px] rounded-full border border-cyan-500/15" />
-          <div className="w-[350px] h-[350px] rounded-full border border-cyan-500/20" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] sm:w-[750px] h-[600px] sm:h-[750px] rounded-full border border-cyan-500/10 pointer-events-none opacity-30 flex items-center justify-center">
+          <div className="w-[450px] sm:w-[550px] h-[450px] sm:h-[550px] rounded-full border border-cyan-500/15" />
+          <div className="w-[280px] sm:w-[350px] h-[280px] sm:h-[350px] rounded-full border border-cyan-500/20" />
           <div className="absolute inset-0 bg-gradient-to-tr from-cyan-500/10 via-transparent to-transparent rounded-full animate-radar-sweep origin-center" />
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 relative z-10 my-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-12 items-center">
             
             {/* Hero Left Content */}
-            <div className="lg:col-span-6 space-y-6">
+            <div className="lg:col-span-6 space-y-3 sm:space-y-4 xl:space-y-5">
               
               {/* Problem Badge */}
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-950/80 border border-cyan-400/40 text-cyan-300 text-xs font-mono">
+              <div className="inline-flex items-center gap-2 px-3 py-1 sm:py-1.5 rounded-full bg-cyan-950/80 border border-cyan-400/40 text-cyan-300 text-xs font-mono">
                 <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
-                <span>MarineEye • AUTONOMOUS MARINE INTELLIGENCE</span>
+                <span>SMART INDIA HACKATHON • MARINE INTELLIGENCE</span>
               </div>
 
               {/* Headings */}
-              <div className="space-y-3">
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight font-sans">
+              <div className="space-y-2 sm:space-y-3">
+                <h1 className="text-3xl sm:text-4xl lg:text-4xl xl:text-5xl 2xl:text-6xl font-extrabold tracking-tight text-white leading-tight font-sans">
                   Turning Sonar Data into{' '}
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-400">
                     Underwater Intelligence.
                   </span>
                 </h1>
                 
-                <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-xl">
+                <p className="text-sm sm:text-base lg:text-base xl:text-lg text-slate-300 leading-relaxed max-w-xl">
                   MarineEye automatically detects, classifies, maps, and prioritizes marine debris and underwater anomalies from Side-Scan Sonar imagery.
                 </p>
               </div>
 
               {/* Tagline Callout */}
-              <div className="p-3.5 rounded-xl bg-ocean-900/60 border border-cyan-500/30 text-xs font-mono text-cyan-300 flex items-center justify-between">
+              <div className="p-3 sm:p-3.5 rounded-xl bg-ocean-900/60 border border-cyan-500/30 text-xs font-mono text-cyan-300 flex items-center justify-between">
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase tracking-wider">Mission Directive</span>
                   <span className="font-bold text-cyan-200">“From Sonar Signals to Actionable Marine Intelligence.”</span>
@@ -115,10 +117,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-1 sm:pt-2">
                 <button
                   onClick={() => setActiveTab('analyze')}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm shadow-xl shadow-cyan-500/25 flex items-center gap-2 transition-all transform hover:scale-105"
+                  className="px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs sm:text-sm shadow-xl shadow-cyan-500/25 flex items-center gap-2 transition-all transform hover:scale-105"
                 >
                   <Scan className="w-4 h-4" />
                   <span>Analyze Sonar Data</span>
@@ -127,7 +129,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 <button
                   onClick={() => setActiveTab('dashboard')}
-                  className="px-6 py-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-cyan-500/30 text-slate-200 hover:text-cyan-300 text-sm font-semibold transition-all flex items-center gap-2"
+                  className="px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-cyan-500/30 text-slate-200 hover:text-cyan-300 text-xs sm:text-sm font-semibold transition-all flex items-center gap-2"
                 >
                   <Radio className="w-4 h-4 text-cyan-400" />
                   <span>Explore Dashboard</span>
@@ -135,7 +137,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                 <button
                   onClick={onStartJudgeTour}
-                  className="px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-sm font-mono font-bold transition-all flex items-center gap-1.5"
+                  className="px-4 py-2.5 sm:py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs sm:text-sm font-mono font-bold transition-all flex items-center gap-1.5"
                 >
                   <PlayCircle className="w-4 h-4 text-amber-400" />
                   <span>Judge Demo Tour</span>
@@ -151,31 +153,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             {/* Hero Right Visualizer */}
-            <div className="lg:col-span-6">
-              <div className="relative">
+            <div className="lg:col-span-6 w-full">
+              <div className="relative w-full">
                 {/* Glow Backdrop */}
                 <div className="absolute -inset-1 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-2xl blur-xl opacity-25" />
                 
                 {/* Sonar Canvas Component */}
-                <div className="relative">
+                <div className="relative w-full">
                   <SonarCanvas
-                    imageUrl="/static/sonar_images/son-001_fishing_net.jpg"
+                    imageUrl="/static/sonar_images/detection.png"
                     detections={[heroDetection]}
                     selectedDetection={heroDetection}
                     showOverlay={true}
                   />
 
-                  {/* Floating AI Insight Card */}
-                  <div className="absolute -bottom-4 -left-4 glass-card p-3 rounded-xl border border-cyan-400/50 bg-ocean-950/95 shadow-2xl flex items-center gap-3 max-w-xs">
-                    <div className="p-2 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                      <ShieldAlert className="w-5 h-5 animate-pulse" />
+                  {/* Floating Demo Insight Card */}
+                  <div className="absolute -bottom-3 -left-2 sm:-bottom-4 sm:-left-4 glass-card p-2 sm:p-3 rounded-xl border border-cyan-400/50 bg-ocean-950/95 shadow-2xl flex items-center gap-2.5 sm:gap-3 max-w-xs z-10">
+                    <div className="p-1.5 sm:p-2 rounded-lg bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">
+                      <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 animate-pulse" />
                     </div>
                     <div>
-                      <div className="text-[11px] font-mono text-cyan-400 font-bold uppercase">
-                        AI Detection: Ghost Fishing Net
+                      <div className="text-[10px] sm:text-[11px] font-mono text-amber-400 font-bold uppercase">
+                        DEMO VISUALIZATION ONLY
                       </div>
-                      <div className="text-[10px] text-slate-300">
-                        Confidence: 91% • Risk: HIGH (82/100) • 42m Depth
+                      <div className="text-[9px] sm:text-[10px] text-slate-300">
+                        Detection type: Fishing Net • Risk: HIGH (82/100)
                       </div>
                     </div>
                   </div>
@@ -189,7 +191,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Simulated Prototype Metrics Strip */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {metrics.map((m, idx) => {
             const Icon = m.icon;
@@ -219,7 +221,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* End-to-End Workflow Architecture Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         <div className="text-center space-y-3 mb-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950 text-cyan-400 text-xs font-mono border border-cyan-500/30">
             <Radio className="w-3.5 h-3.5" />
@@ -255,7 +257,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </section>
 
       {/* Quick Launch CTA Banner */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12">
         <div className="rounded-3xl p-8 sm:p-10 bg-gradient-to-r from-cyan-950/90 via-slate-900 to-blue-950/90 border border-cyan-500/40 relative overflow-hidden shadow-2xl">
           <div className="absolute right-0 top-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
           

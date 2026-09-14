@@ -4,7 +4,8 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
 # Database URL - uses PostgreSQL if configured, otherwise falls back to SQLite
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./MarineEye.db")
+DEFAULT_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marineeye.db")
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{DEFAULT_DB_PATH}")
 
 # If PostgreSQL is configured with standard postgres:// prefix, adapt for modern SQLAlchemy
 if DATABASE_URL.startswith("postgres://"):
