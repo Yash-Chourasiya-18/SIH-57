@@ -1,14 +1,14 @@
 import React from 'react';
-import { 
-  Cpu, 
-  Layers, 
-  GitBranch, 
-  ShieldCheck, 
-  Terminal, 
-  Database, 
-  Compass, 
-  Scan, 
-  CheckCircle2, 
+import {
+  Cpu,
+  Layers,
+  GitBranch,
+  ShieldCheck,
+  Terminal,
+  Database,
+  Compass,
+  Scan,
+  CheckCircle2,
   ExternalLink,
   Code2,
   Server,
@@ -20,7 +20,7 @@ interface AboutTechPageProps {
 }
 
 export const AboutTechPage: React.FC<AboutTechPageProps> = ({ setActiveTab }) => {
-  
+
   const pipelineSteps = [
     { title: 'Side-Scan Sonar Raw Ingestion', desc: 'Accepts hydrographic acoustic stream (100–900 kHz) with slant range & towfish altitude metadata.' },
     { title: 'Acoustic Radiometric Preprocessing', desc: 'Normalizes water-column nadir attenuation and applies CLAHE contrast enhancement & speckle de-noising.' },
@@ -44,7 +44,7 @@ export const AboutTechPage: React.FC<AboutTechPageProps> = ({ setActiveTab }) =>
 
   return (
     <div className="w-full max-w-[1750px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-12 py-4 sm:py-6 lg:py-8 space-y-8 lg:space-y-12">
-      
+
       {/* Header */}
       <div className="text-center space-y-3 max-w-3xl mx-auto">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950 text-cyan-400 text-xs font-mono border border-cyan-500/30">
@@ -127,7 +127,7 @@ export const AboutTechPage: React.FC<AboutTechPageProps> = ({ setActiveTab }) =>
         </div>
       </div>
 
-      {/* Hackathon Prototype Statement Banner */}
+      {/* Minor Project Prototype Statement Banner */}
       <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-3">
         <div className="flex items-center gap-2 text-cyan-400 text-xs font-mono font-bold">
           <ShieldCheck className="w-4 h-4" />

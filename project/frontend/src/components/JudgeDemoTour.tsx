@@ -1,11 +1,11 @@
 import React from 'react';
-import { 
-  CheckCircle2, 
-  ChevronRight, 
-  ChevronLeft, 
-  X, 
-  Sparkles, 
-  Radar, 
+import {
+  CheckCircle2,
+  ChevronRight,
+  ChevronLeft,
+  X,
+  Sparkles,
+  Radar,
   Award,
   Zap
 } from 'lucide-react';
@@ -24,7 +24,7 @@ const DEMO_STEPS: Step[] = [
     id: 'step-1',
     tab: 'landing',
     title: '1. Problem Overview & Mission Hero',
-    badge: 'SIH OVERVIEW',
+    badge: 'MINOR PROJECT OVERVIEW',
     description: 'Explore the mission statement: Turning Sonar Data into Underwater Intelligence. Review simulated prototype metrics & live acoustic stream.',
     actionText: 'Next: Command Dashboard'
   },
@@ -134,7 +134,7 @@ export const JudgeDemoTour: React.FC<JudgeDemoTourProps> = ({
   return (
     <div className="no-print fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-3xl">
       <div className="glass-panel rounded-2xl p-4 border-2 border-amber-500/50 shadow-2xl shadow-amber-500/15 bg-ocean-950/95 backdrop-blur-xl">
-        
+
         {/* Header Bar */}
         <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-800">
           <div className="flex items-center gap-2">
@@ -167,7 +167,7 @@ export const JudgeDemoTour: React.FC<JudgeDemoTourProps> = ({
 
         {/* Progress Bar */}
         <div className="w-full bg-slate-800 h-1.5 rounded-full my-2.5 overflow-hidden">
-          <div 
+          <div
             className="bg-gradient-to-r from-cyan-500 via-amber-400 to-orange-500 h-full transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
@@ -212,13 +212,12 @@ export const JudgeDemoTour: React.FC<JudgeDemoTourProps> = ({
             <button
               key={s.id}
               onClick={() => goToStep(idx)}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === currentStepIndex 
-                  ? 'w-6 bg-amber-400' 
-                  : idx < currentStepIndex 
-                    ? 'w-2 bg-cyan-400/70' 
+              className={`h-1.5 rounded-full transition-all ${idx === currentStepIndex
+                  ? 'w-6 bg-amber-400'
+                  : idx < currentStepIndex
+                    ? 'w-2 bg-cyan-400/70'
                     : 'w-2 bg-slate-700'
-              }`}
+                }`}
               title={s.title}
             />
           ))}

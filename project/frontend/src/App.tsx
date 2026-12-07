@@ -223,7 +223,7 @@ export function App() {
         )}
       </main>
 
-      {/* Interactive SIH Judge Demo Tour Controller */}
+      {/* Interactive Minor Project Judge Demo Tour Controller */}
       {isJudgeTourActive && (
         <JudgeDemoTour
           currentStepIndex={judgeTourStepIndex}

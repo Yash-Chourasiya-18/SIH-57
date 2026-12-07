@@ -90,7 +90,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Problem Badge */}
               <div className="inline-flex items-center gap-2 px-3 py-1 sm:py-1.5 rounded-full bg-cyan-950/80 border border-cyan-400/40 text-cyan-300 text-xs font-mono">
                 <span className="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
-                <span>SMART INDIA HACKATHON • MARINE INTELLIGENCE</span>
+                <span>MINOR PROJECT • MARINE INTELLIGENCE</span>
               </div>
 
               {/* Headings */}
@@ -147,7 +147,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Prototype Disclaimer Badge */}
               <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>Simulated AI Computer Vision Architecture • SIH Prototype</span>
+                <span>Simulated AI Computer Vision Architecture • Minor Project Prototype</span>
               </div>
 
             </div>

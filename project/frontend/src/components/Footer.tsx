@@ -45,7 +45,7 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab }) => {
               An autonomous intelligence suite empowering marine scientists, defense hydrographers, and port authorities with explainable acoustic computer vision.
             </p>
             <div className="text-[11px] text-slate-400">
-              <strong className="text-slate-300">Disclaimer:</strong> This application is an advanced interactive prototype presenting the proposed AI architecture and simulated side-scan sonar datasets for hackathon evaluation.
+              <strong className="text-slate-300">Disclaimer:</strong> This application is an advanced interactive prototype presenting the proposed AI architecture and simulated side-scan sonar datasets for minor project evaluation.
             </div>
           </div>
 

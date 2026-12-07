@@ -137,10 +137,14 @@ def extract_georeferencing_metadata(img: Image.Image) -> Tuple[Optional[float], 
     )
 
 
+class WeightsNotFoundError(FileNotFoundError):
+    """Raised when YOLO weight files required for Step 26 inference are unavailable."""
+
+
 class Step26HybridService:
     """
     Singleton service implementing frozen Step 26 Multi-Scale 768 Hybrid inference.
-    Loads full-swath and 768-tiled YOLO models into memory once.
+    Loads full-swath and 768-tiled YOLO models lazily on first inference request.
     """
     _instance = None
 
@@ -158,13 +162,9 @@ class Step26HybridService:
         self.device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
         logger.info(f"Initializing Step26HybridService on {self.device_name} (device={self.device})")
 
-        if not FULL_SWATH_WEIGHTS.exists():
-            raise FileNotFoundError(f"Full-swath weights not found at: {FULL_SWATH_WEIGHTS}")
-        if not TILED_768_WEIGHTS.exists():
-            raise FileNotFoundError(f"Tiled 768 weights not found at: {TILED_768_WEIGHTS}")
-
-        self.full_model = YOLO(str(FULL_SWATH_WEIGHTS))
-        self.tile_model = YOLO(str(TILED_768_WEIGHTS))
+        self.full_model = None
+        self.tile_model = None
+        self._weights_loaded = False
 
         # Frozen Step 26 Multi-Scale 768 Hybrid Parameters
         self.tile_size = 768
@@ -178,6 +178,21 @@ class Step26HybridService:
         self.imgsz = 1024
 
         self._initialized = True
+
+    def _ensure_models_loaded(self) -> None:
+        """Load full-swath and 768-tiled YOLO models once when inference is requested."""
+        if self._weights_loaded:
+            return
+        if YOLO is None:
+            raise RuntimeError("ultralytics package is required for Step 26 hybrid inference.")
+        if not FULL_SWATH_WEIGHTS.exists():
+            raise WeightsNotFoundError(f"Full-swath weights not found at: {FULL_SWATH_WEIGHTS}")
+        if not TILED_768_WEIGHTS.exists():
+            raise WeightsNotFoundError(f"Tiled 768 weights not found at: {TILED_768_WEIGHTS}")
+
+        self.full_model = YOLO(str(FULL_SWATH_WEIGHTS))
+        self.tile_model = YOLO(str(TILED_768_WEIGHTS))
+        self._weights_loaded = True
         logger.info("Step26HybridService loaded successfully with frozen parameters.")
 
     def preprocess_sonar_image(self, img_pil: Image.Image) -> Tuple[np.ndarray, np.ndarray, Dict[str, Any]]:
@@ -315,6 +330,8 @@ class Step26HybridService:
         img_path = Path(image_path)
         if not img_path.exists():
             raise FileNotFoundError(f"Image not found: {image_path}")
+
+        self._ensure_models_loaded()
 
         parsed_meta: Optional[SonarMetadata] = None
         if metadata is not None:

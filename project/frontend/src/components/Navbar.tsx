@@ -81,7 +81,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <Radio className="w-2.5 h-2.5 animate-pulse" /> SSS 455 kHz LIVE
                 </span>
                 <span>•</span>
-                <span>SIH DEFENSE PROTOTYPE</span>
+                <span>MINOR PROJECT PROTOTYPE</span>
               </div>
             </div>
           </div>
@@ -115,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Right Action Bar */}
           <div className="flex items-center gap-2.5">
-            {/* SIH Judge Demo Button */}
+            {/* Minor Project Judge Demo Button */}
             <button
               onClick={onStartJudgeTour}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-xs shadow-lg shadow-amber-500/25 hover:from-amber-400 hover:to-orange-400 transition-all transform hover:scale-105 cursor-pointer"
