@@ -212,7 +212,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
   const bboxHeight = activeDet.bbox ? `${activeDet.bbox.h * 100}%` : '0%';
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 print:max-w-none print:p-0 print:space-y-0">
       
       {/* Top Header & Actions Bar (Hidden on print) */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-cyan-500/20">
@@ -262,10 +262,10 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
       </div>
 
       {/* Official Survey Document Card (Printable) */}
-      <div className="glass-panel p-8 sm:p-12 rounded-3xl border border-cyan-500/30 bg-ocean-950 text-slate-100 shadow-2xl space-y-8 print:p-0 print:border-none print:shadow-none print:bg-white print:text-black">
+      <div className="glass-panel print-clean p-8 sm:p-12 rounded-3xl border border-cyan-500/30 bg-ocean-950 text-slate-100 shadow-2xl space-y-8 print:p-0 print:mt-0 print:border-none print:rounded-none print:shadow-none print:bg-white print:text-black print:space-y-5">
         
         {/* ─── 1. REPORT HEADER ──────────────────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-cyan-500/30 print:border-black">
+        <div className="page-break-avoid flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b-2 border-cyan-500/30 print:border-black print:pb-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <Anchor className="w-7 h-7 text-cyan-400 print:text-black" />
@@ -295,7 +295,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* ─── 2. DETECTION SUMMARY ─────────────────────────────────────────── */}
-        <div className="space-y-3">
+        <div className="page-break-avoid space-y-3">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
             <Crosshair className="w-4 h-4 text-cyan-400 print:text-black" />
             1. DETECTION SUMMARY
@@ -336,7 +336,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* ─── 3. SONAR ACOUSTIC EVIDENCE ────────────────────────────────────── */}
-        <div className="space-y-3">
+        <div className="page-break-avoid space-y-3">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
             <Activity className="w-4 h-4 text-cyan-400 print:text-black" />
             2. SONAR ACOUSTIC EVIDENCE & SIGNAL TELEMETRY
@@ -380,7 +380,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* ─── 4. LOCATION & GEOSPATIAL FIX ─────────────────────────────────── */}
-        <div className="space-y-3">
+        <div className="page-break-avoid space-y-3">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
             <Compass className="w-4 h-4 text-cyan-400 print:text-black" />
             3. GEOSPATIAL LOCATION & BATHYMETRIC FIX
@@ -410,7 +410,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* ─── 5. HUMAN VERIFICATION (TASK #5) ──────────────────────────────── */}
-        <div className="space-y-3">
+        <div className="page-break-avoid space-y-3">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
             <UserCheck className="w-4 h-4 text-cyan-400 print:text-black" />
             4. HUMAN-IN-THE-LOOP VERIFICATION AUDIT
@@ -462,7 +462,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
 
         {/* ─── 6. RISK FACTOR BREAKDOWN ─────────────────────────────────────── */}
         {activeDet.factor_breakdown && (
-          <div className="space-y-3">
+          <div className="page-break-avoid space-y-3">
             <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
               <BarChart2 className="w-4 h-4 text-cyan-400 print:text-black" />
               5. EXPLAINABLE RISK FACTOR BREAKDOWN (Backend Risk Engine)
@@ -491,7 +491,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         )}
 
         {/* ─── 7. SONAR IMAGE & BOUNDING BOX VISUALIZATION ─────────────────── */}
-        <div className="space-y-3 print:break-inside-avoid">
+        <div className="page-break-avoid space-y-3">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider flex items-center gap-2">
             <Layers className="w-4 h-4 text-cyan-400 print:text-black" />
             6. SIDE-SCAN SONAR RADIOMETRIC VISUALIZATION & BOUNDING BOX
@@ -533,7 +533,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* ─── Actionable Recommendation ────────────────────────────────────── */}
-        <div className="space-y-2">
+        <div className="page-break-avoid space-y-2">
           <h3 className="font-mono text-xs font-bold text-cyan-400 print:text-black uppercase tracking-wider">
             7. RECOMMENDED OPERATIONAL ACTION
           </h3>
@@ -543,7 +543,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* ─── 8. PROTOTYPE DISCLOSURE ──────────────────────────────────────── */}
-        <div className="p-4 rounded-2xl bg-slate-900/60 border border-amber-500/30 font-mono text-[11px] text-amber-300/90 print:border-black print:text-black print:bg-slate-100 leading-relaxed flex items-start gap-2.5">
+        <div className="page-break-avoid p-4 rounded-2xl bg-slate-900/60 border border-amber-500/30 font-mono text-[11px] text-amber-300/90 print:border-black print:text-black print:bg-slate-100 leading-relaxed flex items-start gap-2.5">
           <Info className="w-4 h-4 text-amber-400 shrink-0 mt-0.5 print:text-black" />
           <span>
             <strong>Prototype Disclosure:</strong> This report is generated by the MarineEye prototype. The current detection layer uses deterministic prototype scenarios for demonstration and is intended to be replaced by a trained sonar-specific detection model in production.
@@ -551,7 +551,7 @@ export const ReportGenerationPage: React.FC<ReportGenerationPageProps> = ({
         </div>
 
         {/* Signatures & Certification */}
-        <div className="pt-6 border-t border-slate-800 print:border-black flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 font-mono text-xs text-slate-400 print:text-black">
+        <div className="page-break-avoid pt-6 border-t border-slate-800 print:border-black flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 font-mono text-xs text-slate-400 print:text-black">
           <div className="space-y-1">
             <div className="text-slate-200 print:text-black font-bold">
               CERTIFIED SURVEYOR SIGNATURE

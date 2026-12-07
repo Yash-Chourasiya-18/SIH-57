@@ -133,13 +133,17 @@
     filter: none !important;
   }
 
-  html, body, #root {
+  html, body, #root, #root > div, main {
     background: #ffffff !important;
     color: #0f172a !important;
+    display: block !important;
     width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
-    font-size: 11pt !important;
+    font-size: 10.5pt !important;
   }
 
   /* Hide website navigation, footers, buttons, and all interactive controls */
@@ -152,7 +156,7 @@
   }
 
   /* Reset dark container panels to crisp white technical report cards */
-  .glass-panel, .glass-card, div[class*="bg-ocean-950"], div[class*="bg-ocean-900"], div[class*="bg-slate-900"] {
+  .glass-panel:not(.print-clean), .glass-card, div[class*="bg-ocean-950"]:not(.print-clean), div[class*="bg-ocean-900"], div[class*="bg-slate-900"] {
     background: #ffffff !important;
     color: #0f172a !important;
     border: 1px solid #cbd5e1 !important;
@@ -197,8 +201,8 @@
     color: #0f172a !important;
   }
 
-  /* Page break rules for clean 2-3 page flow */
-  .page-break-avoid, .glass-panel, section, article {
+  /* Only apply page-break avoidance to explicit compact sections, never multi-page wrappers */
+  .page-break-avoid {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }

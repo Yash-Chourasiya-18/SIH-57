@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 import models
 from ai_service import ai_engine, OBJECT_PROFILES
-from step26_hybrid_service import hybrid_service, WeightsNotFoundError
+from step26_hybrid_service import hybrid_service
 from sonar_metadata import parse_metadata_input, SonarMetadata
 
 router = APIRouter(prefix="/api/sonar", tags=["Sonar Imagery"])
@@ -333,19 +333,12 @@ async def detect_hybrid_sonar(
 
     file_size_kb = round(len(contents) / 1024.0, 1)
 
-    # Execute Step 26 Multi-Scale 768 Hybrid Inference
-    try:
-        inference_result = hybrid_service.run_inference(
-            dest_path,
-            filename_hint=file.filename,
-            metadata=parsed_metadata
-        )
-    except WeightsNotFoundError as exc:
-        try:
-            os.remove(dest_path)
-        except OSError:
-            pass
-        raise HTTPException(status_code=503, detail=str(exc))
+    # Execute Step 26 Multi-Scale 768 Hybrid Inference (or OpenCV acoustic fallback if .pt weights absent)
+    inference_result = hybrid_service.run_inference(
+        dest_path,
+        filename_hint=file.filename,
+        metadata=parsed_metadata
+    )
 
     im_dims = inference_result.get("image_dimensions", {"width": 1024, "height": 512})
     geo = inference_result.get("geolocation", {})
@@ -410,7 +403,7 @@ async def detect_hybrid_sonar(
             metadata_json={
                 "pixel_bbox": d["pixel_bbox"],
                 "source": d["source"],
-                "detector": "Step 26 Multi-Scale 768 Hybrid",
+                "detector": inference_result.get("model_metadata", {}).get("strategy", "Step 26 Multi-Scale 768 Hybrid"),
                 "geolocation_status": geo.get("status"),
                 "geolocation_note": geo.get("note"),
                 "sonar_metadata": d.get("sonar_metadata", {}),

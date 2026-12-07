@@ -387,7 +387,9 @@ export const SonarAnalysisPage: React.FC<SonarAnalysisPageProps> = ({
                       <Crosshair className="w-3 h-3 text-cyan-400" />
                       <span>
                         {hybridResult
-                          ? `MODEL: Multi-Scale 768 Hybrid AI (${hybridResult.total_detections} targets)`
+                          ? (hybridResult.model_metadata?.inference_mode === 'acoustic_cv_fallback'
+                            ? `MODEL: Acoustic CV Fallback (${hybridResult.total_detections} targets)`
+                            : `MODEL: Multi-Scale 768 Hybrid AI (${hybridResult.total_detections} targets)`)
                           : `SOURCE: ${hybridFileName}`}
                       </span>
                     </div>
@@ -596,7 +598,9 @@ export const SonarAnalysisPage: React.FC<SonarAnalysisPageProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-500/30">
-                      HYBRID AI INFERENCE COMPLETE
+                      {hybridResult.model_metadata?.inference_mode === 'acoustic_cv_fallback'
+                        ? 'ACOUSTIC CV FALLBACK (NO .PT WEIGHTS)'
+                        : 'HYBRID AI INFERENCE COMPLETE'}
                     </span>
                     <span className="text-slate-400 text-xs font-mono">
                       SCAN: {hybridResult.scan_code}
@@ -736,9 +740,15 @@ export const SonarAnalysisPage: React.FC<SonarAnalysisPageProps> = ({
                               <span className={`px-2 py-0.5 rounded text-[9px] ${
                                 det.source === 'full'
                                   ? 'bg-cyan-950 text-cyan-300 border border-cyan-500/30'
-                                  : 'bg-amber-950 text-amber-300 border border-amber-500/30'
+                                  : det.source === 'acoustic_cv'
+                                    ? 'bg-sky-950 text-sky-300 border border-sky-500/30'
+                                    : 'bg-amber-950 text-amber-300 border border-amber-500/30'
                               }`}>
-                                {det.source === 'full' ? 'Full-Swath Anchor' : 'Tiled 768 High-Res'}
+                                {det.source === 'full'
+                                  ? 'Full-Swath Anchor'
+                                  : det.source === 'acoustic_cv'
+                                    ? 'Acoustic CV Fallback'
+                                    : 'Tiled 768 High-Res'}
                               </span>
                             </td>
                             <td className="py-2.5 px-3 text-cyan-400 font-bold">
@@ -795,7 +805,9 @@ export const SonarAnalysisPage: React.FC<SonarAnalysisPageProps> = ({
                       Clean Background — Zero Debris Targets Detected
                     </p>
                     <p className="text-xs text-slate-400 max-w-md mx-auto font-sans">
-                      The Multi-Scale 768 Hybrid AI detector found no acoustic anomalies exceeding the confidence and area thresholds on this swath.
+                      {hybridResult.model_metadata?.inference_mode === 'acoustic_cv_fallback'
+                        ? 'The Acoustic CV Signal Fallback detector found no high-contrast acoustic anomalies with significant shadow relief on this swath.'
+                        : 'The Multi-Scale 768 Hybrid AI detector found no acoustic anomalies exceeding the confidence and area thresholds on this swath.'}
                     </p>
                     <div className="pt-2 flex items-center justify-center gap-4 text-xs font-mono text-slate-300">
                       <span>Latitude: {currentCoords.latStr}</span>
