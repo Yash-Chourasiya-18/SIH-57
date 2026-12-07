@@ -1,6 +1,6 @@
 # MarineEye — Live Presentation & Demo Execution Checklist
 
-Follow this checklist strictly during technical evaluations, SIH demonstrations, and judge presentations to ensure a 100% flawless, zero-glitch demonstration.
+Follow this checklist strictly during technical evaluations, Minor Project demonstrations, and judge presentations to ensure a 100% flawless, zero-glitch demonstration.
 
 ---
 
